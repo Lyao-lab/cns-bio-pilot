@@ -1,6 +1,8 @@
 # OmicVerse V2 API Quick Reference & Task Mapping
 
-`pip install omicverse`. This file maps tasks → APIs; **可执行代码模板以 `references/analysis/templates/` 为权威**，流程/决策见对应 `skills/*/SKILL.md`。版本以 `compat.yaml` 为准。
+`pip install omicverse`. This file maps tasks → APIs; **可执行代码模板以 `references/analysis/templates/` 为权威**，流程/决策见对应 `skills/*/SKILL.md`。版本以 `compat.yaml` 为准（本机 2.3.1；上游 2.4.3）。
+
+> **[2.4+] 与本页的差异**（上游 2.4.0–2.4.3，本机未装）：① scanpy 成为可选依赖（`pip install "omicverse[scanpy]"`）；② `qc/normalize_total/highly_variable_genes/preprocess/scale/pca/neighbors/umap/leiden/cosg/find_markers` 默认走多线程 C++ 后端（`backend='cpp'` 或 `ov.settings.backend`），要复现 2.3.x 数值显式 `backend='python'`；③ `ov.read(path, storage='disk')` 返回磁盘回端 AnnDataOOM，所有注册函数都能直接吃；④ 新增统一通讯入口 `run_ccc`（7 种方法）与 PyTorch 版 `run_cellchat`；⑤ 仓库迁到 [omicverse/omicverse](https://github.com/omicverse/omicverse)。
 
 ## Basic Setup
 
@@ -127,7 +129,7 @@ ov.plot_set()  # init (required)
 | CopyKAT | standalone `py-CopyKAT` repo | ✅ |
 | scMetabolism | standalone `py-scmetabolism` repo | ✅ |
 | NMF | standalone `rust-NMF` repo | ✅ Rust, 76–218× speedup |
-| CellChat | `py-CellChat` (planned); use LIANA/CellPhoneDB v5 for now | 🟡 in progress |
+| CellChat | [2.4+] `run_cellchat`（PyTorch）与统一入口 `run_ccc`；2.3.x 用 LIANA / CellPhoneDB v5 | ✅ 2.4+ |
 
 ## AnnDataOOM Use Cases
 
@@ -136,7 +138,7 @@ ov.plot_set()  # init (required)
 | Million-scale cells (>100k) | `ov.read(path, backend='rust')`, ~170× memory savings |
 | Large spatial data | same, sparse supported |
 | Standard PCA precision required | preprocess with AnnDataOOM then `adata.to_adata()` to standard AnnData |
-| **Limitations** | score_genes_cell_cycle / find_markers / non-Harmony batch correction materialize into memory; read-only by default |
+| **Limitations** (2.3.1) | score_genes_cell_cycle / find_markers / non-Harmony batch correction materialize into memory; read-only by default（[2.4+] 所有注册函数都接受磁盘回端对象，不再有这条限制） |
 
 ## Not Covered by omicverse (Kept as Separate Skills)
 

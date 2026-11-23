@@ -3,8 +3,6 @@ name: omicverse-bulk
 description: Bulk RNA-seq / 表达矩阵全流程（差异表达→富集→WGCNA→PPI→批次校正）基于 OmicVerse V2，纯 Python，无需 R 环境和 DESeq2/clusterProfiler/WGCNA R 包。一个 import omicverse as ov 覆盖 90% bulk 分析。当用户要做 bulk RNA-seq、表达矩阵、差异表达、通路富集、GSEA、WGCNA、生存分析时触发。
 ---
 
-> **派发子任务自守**：本 skill 若再向下派发任何执行子任务，先把 `references/dispatch_cheatsheet.md` 的相关硬规则（A-E）写进子任务 spec——子智能体看不到本会话上下文，没写进 spec 的规则等于不存在。
-
 ## When NOT to use this skill
 - Data is single-cell (cell × gene matrix) → use `single-cell/omicverse-pipeline`; for bulk-style DE, do pseudobulk aggregation first, then feed to this skill
 - Data is spatial transcriptomics → use `spatial/omicverse-spatial`
@@ -30,10 +28,6 @@ All bulk analysis code templates live in `references/analysis/templates/bulk.md`
 **Merged from former skills**: original differential-expression / gokegg / gsea / wgcna / ppi-network / batch-correction / batch-correction-de (these standalone skills no longer exist; functionality unified in OmicVerse V2). OmicVerse V2 ports these R tools to native Python via pyDESeq2/pyGSEApy/pyWGCNA; this skill is the unified entry.
 
 `pip install omicverse` (V2). Fully R-free.
-
-> **Iteration reminder (Core Rule 8)**: This pipeline is run in batches. After each major step batch (e.g., QC+cluster+annotation; or DE+enrichment), return to `research-planner` Phase R to review results with the researcher before the next batch. Do not auto-run end-to-end.
-
-> **Hypothesis ledger** (Core Rule 7): If you did NOT come from `research-planner`, create a mini `hypothesis_ledger.md` now (H1 + status:pending + unexpected-finding slot). Phase R R1 will update it.
 
 ## 0. Initialization
 
@@ -114,7 +108,6 @@ Replaces R: STRINGdb::map + get_interactions. Visualize with ov.pl network plots
 
 ## When to leave this skill (where to go)
 
-- After each analysis batch — **before the next batch** → `single-cell/research-planner` **Phase R** (Review & Re-plan, Core Rule 8): interpret results, discuss with researcher, revise plan
 - DEG/enrichment result visualization → `visualization/figure-production` (`ov.pl.volcano` / `ov.pl.complexheatmap` / `ov.pl.dotplot`)
 - Compose publication-grade figure → `visualization/figure-production`
 - Write Methods describing the bulk workflow → `presentation/manuscript-writing`

@@ -3,16 +3,12 @@ name: rna-velocity
 description: RNA velocity 全家桶。基于 OmicVerse V2 的 ov.single.Velo（统一 dynamo/scvelo/latentvelo/graphvelo/regvelo 五引擎）从 spliced/unspliced 推断方向、潜在时间、驱动基因；下游命运推断走 CellRank 2（统一 kernel 框架）；cellDancer/DeepVelo/pyro-Velocity 等未封装算法走原生 fallback。当用户要做 RNA velocity、速率、细胞命运推断、latent time、driver gene、CellRank 时触发。
 ---
 
-> **派发子任务自守**：本 skill 若再向下派发任何执行子任务，先把 `references/dispatch_cheatsheet.md` 的相关硬规则（A-E）写进子任务 spec——子智能体看不到本会话上下文，没写进 spec 的规则等于不存在。
-
 ## When NOT to use this skill
 - Only need pseudotime / trajectory (no spliced/unspliced required) → `single-cell/omicverse-pipeline` (`ov.single.Monocle` / PAGA)
 - No S/U layers and you cannot re-run velocyto/kb_python → RNA velocity is not possible; use pseudotime instead
 - R/Seurat environment and no deep velocity tool → `single-cell/scop` (`RunSCVELO`)
 - 原生 `import scvelo` 的示例需在 **regvelo env** 跑（sc env 无 scvelo，2026-09-21 实测；ov.single.Velo 五引擎中 scvelo 系 method 同样依赖该 env）
 - Assemble a publication-grade velocity figure → finish the plot first, then `visualization/figure-production`
-
-> **Iteration reminder (Core Rule 8)**: This pipeline is run in batches. After velocity computation + fate inference, return to `research-planner` Phase R to review results with the researcher before downstream analysis. Do not auto-run end-to-end.
 
 # OmicVerse RNA Velocity
 
@@ -228,12 +224,11 @@ v.velocity_streamplot(basis='umap', velocity_key='velocity_S_umap')  # streamlin
 
 ## Decision aid: when to leave this skill
 
-- After velocity computation + fate inference batch — **before downstream** → `single-cell/research-planner` **Phase R** (Review & Re-plan, Core Rule 8): interpret results, discuss with researcher, revise plan
 
 | Need | Go to |
 |---|---|
 | Pseudotime (no S/U needed) | `single-cell/omicverse-pipeline` → `ov.single.Monocle` |
-| TF-target GRN construction (a regvelo prerequisite) | standalone pySCENIC / CellOracle / GRNBoost2 (SCENIC/GRNBoost2 now wrapped in scop 0.8.9 as `RunSCENIC`/`RunGRNBoost2`; CellOracle still standalone); or `single-cell/perturbation` Route B |
+| TF-target GRN construction (a regvelo prerequisite) | standalone pySCENIC / CellOracle / GRNBoost2 (scop 包装了 `RunSCENIC`/`RunGRNBoost2`，dev 版还有 `RunCellOracle`); or `single-cell/perturbation` Route B |
 | Assemble a velocity figure for publication | `visualization/figure-production` |
 | Use RegVelo perturbation simulation for prediction | `single-cell/perturbation` (if no GRN prior needed) |
 
@@ -253,4 +248,6 @@ v.velocity_streamplot(basis='umap', velocity_key='velocity_S_umap')  # streamlin
 - After falling back to native, to use `ov.pl.embedding(velocity=True)` again, confirm `obsm['velocity_umap']` is written.
 - When merging looms across samples, filter per sample first then merge — never stack directly (boundary-cell velocities are artefactual).
 - RegVelo fails without a prior GRN; build one via `prepare_regvelo` first.
+- **scvelo 0.3.4 的两个坑**：`scv.pl.*` 的 palette 传 dict 报 `'dict' object has no attribute 'dtype'`（传 list，顺序对齐 categories）；streamplot 导 PDF 遇 NaN 顶点报 `Can only output finite numbers`（`set_rasterized(True)` 或先清 NaN）。0.3.4 与 numpy 2.4 也有兼容问题。
+- **先查原始 loom 再下结论**：合并 loom 的 unspliced 层曾在第 8–10 万个细胞一段损坏，只看分析用 h5ad 会误判"velocity 不可行"——直接读 loom 的各层做完整性检查（NaN、全零段）。
 - **Interpretation discipline**: Marot-Lassauzaie 2023 already proved velocity is a neighborhood-smoothed trend — do NOT write in a paper "cell X is transitioning to state Y at rate V."

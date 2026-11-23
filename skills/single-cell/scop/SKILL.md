@@ -1,137 +1,210 @@
 ---
 name: scop
-description: 用 scop R 包做单细胞/空转全流程（基于 Seurat，133 verified Run* 动词 in scop 0.8.9）——QC/整合/注释/DE/轨迹/通讯/velocity/GRN/空间域/去卷积/组成型 DA。当用户要用 R、Seurat、scop、R 单细胞、standard_scop/integration_scop/RunPCA/RunUMAP/RunCellChat/RunSCVELO/RunMonocle3/RunSCENICPlus/RunMilo/RunRCTD/RunBANKSY 等 Run* 动词时触发。0.8.9 起 SCENIC+/Milo/scCODA/RCTD/BANKSY/SecAct/Giotto/EcoTyper/SCENIC 等已被 scop 包装。
+description: 用 scop R 包做单细胞/空转全流程（基于 Seurat；scop 0.9.2 + dev main，146 个 Run* 动词）——QC/整合/注释/差异表达/差异丰度/轨迹/通讯/velocity/GRN/扰动/ATAC/空间域/去卷积。当用户要用 R、Seurat、scop、R 单细胞、RunStandardWorkflow/RunIntegration/RunPCA/RunCellQC/RunDEtest/RunMilo/RunCellChat/RunSCVELO/RunCellOracle/RunCell2location 等时触发；用户说 "standard_scop" 也触发（旧名，见迁移表）。
 ---
 
-> **派发子任务自守**：本 skill 若再向下派发任何执行子任务，先把 `references/dispatch_cheatsheet.md` 的相关硬规则（A-E）写进子任务 spec——子智能体看不到本会话上下文，没写进 spec 的规则等于不存在。
+> 规则：router `SKILL.md` §Guards 与 `references/dispatch_cheatsheet.md` 对本 skill 同样生效（统计单位是供体、单细胞 DE 走 pseudobulk、代码落 notebook 台账）。
 
 ## When NOT to use this skill
-- Pure Python/AnnData-native large-scale analysis (>1M cells, AnnDataOOM backend) → `single-cell/omicverse-pipeline`
-- Python-only spatial deconvolution via omicverse unified wrapper → `spatial/deconvolution` (but scop ALSO wraps RCTD/cell2location/SPOTlight/etc since 0.8.9)
-- Predict unmeasured perturbation experiments → `single-cell/perturbation`
-- Downstream analysis of measured Perturb-seq data → `single-cell/perturbation`
-- moscot / CellOracle / SpatialGlue / MENDER / BINARY / GraphST / COMMOT / Baysor / bin2cell / cellpose — **NOT wrapped in scop 0.8.9**, use standalone packages (see `references/run_verbs_reference.md` Capability gaps table)
 
-> **Iteration reminder (Core Rule 8)**: This pipeline is run in batches. After each major step batch (e.g., QC+cluster+annotation; or DE+enrichment), return to `research-planner` Phase R to review results with the researcher before the next batch. Do not auto-run end-to-end.
+- Python/AnnData 为主的大规模分析 → `single-cell/omicverse-pipeline`（或直接用 scanpy/scvi-tools）
+- moscot / STAGATE / SpatialGlue / MENDER / BINARY / GraphST / Baysor / bin2cell / cellpose / hdWGCNA → 这些 **scop 没有包装**，用独立包（见 `references/run_verbs_reference.md` 的 Capability gaps）
+- 只想跑 miloR / NicheNet / hdWGCNA 这类单一 R 包 → 直接调原包，不必经过 scop
 
 # scop — Single-Cell Omics Analysis Pipeline (R)
 
-`scop` is an R package ([mengxu98/scop](https://github.com/mengxu98/scop), **v0.8.9** verified 2026-07-26, GPL-3) providing a unified pipeline for single-cell + spatial omics. It wraps **133 community tools** under consistent `Run*` verbs on the **Seurat** object (314 total exports), plus a one-call `standard_scop()` pipeline. Use this when the user prefers R/Seurat.
+`scop`（[mengxu98/scop](https://github.com/mengxu98/scop)，GPL-3）把社区工具包装成统一的 `Run*` 动词，对象是 **Seurat**。
 
-> **Capability scope (0.8.9)**: scop wraps QC / DR / clustering / integration (Harmony/scVI/fastMNN/WNN/CCA/RPCA/MultiMAP/Coralysis/GLUE and more) / annotation (SingleR/CellTypist/Scmap/SciBet/LabelTransfer/ReferenceMapping/CellCycle/scMalignant) / DE (pseudobulk + RareQ) / trajectory (Monocle2/3, Slingshot, PAGA, Palantir, CytoTRACE, CellRank, WOT, FitDevo, VECTOR, tAge) / velocity (SCVELO + SecActVelocity) / CCC (CellChat/CellphoneDB/LIANA/NicheNet/MultiNichenetr/MistyR/SecAct×5/SpatialCellChat/GiottoCellProximity) / GRN (SCENIC/SCENICPlus/CisTarget/GENIE3/GRNBoost2/scTenifoldKnk/Net) / spatial domains (BANKSY/BayesSpace/SmoothClust/MERINGUE/Giotto/Semla) / spatial deconvolution (RCTD/cell2location/SPOTlight/STdeconvolve/CytoSPACE/CARD/SpatialDWLS/CSIDE) / compositional DA (Milo/scCODA/Propeller/LISI/MDIC3/Statial/mcRigor) / CNV / pathway (GSVA/Dorothea/Augur/ESTIMATE/Metabolism/scFEA). Remaining gaps: see the **Capability gaps** table in `references/run_verbs_reference.md` (much shorter than 0.8.0).
+## 版本现状（2026-11-23 核查，详见 `compat.yaml`）
+
+| | 版本 | 导出 | 说明 |
+|---|---|---|---|
+| 上游最新 | **0.9.2**（2026-10-28）+ dev main（2026-11-21） | 378 个函数 / **146 Run\*** | dev main 已支持 **Seurat 6** 空间输入（2026-11-13） |
+| 本机 scop_env | **0.8.9** | 314 / 133 Run\* | Seurat 5.5.1；与上游 API 有破坏性差异 |
+
+**本文档以上游最新 API 为准。** 本机还是 0.8.9 时：函数名不同的调用会报 `could not find function`；`scripts/scop_api_check.R` 会把新 API 标成 "needs upgrade"（WARN）而不是 FAIL。升级 scop_env 需要用户许可：
+
+```r
+# Seurat 6 目前只在 satijalab r-universe（CRAN 仍是 5.5.1）；scop 的 DESCRIPTION 不锁 Seurat 版本
+install.packages("Seurat", repos = c("https://satijalab.r-universe.dev", "https://cloud.r-project.org"))
+remotes::install_github("mengxu98/scop", upgrade = "never")   # 依赖 thisplot/thisutils 会一并装
+```
+
+## 先读：本机实测踩过的两个坑（fetal_heart，2026-08）
+
+1. **`PrepareEnv()` 会直接改当前 conda 环境里的 Python 包**（当时自动装/降级了 numpy、anndata、scipy、pandas；上游 2026-11-04 修了 pandas pin 冲突，但"它会动环境"这一点没变）。只在独立的 scop_env 里用，不要在 sc 环境里调。
+2. **`h5ad_to_srt()` 在大 h5ad（1.5 G）+ Python 3.14 reticulate 下失败。** 大对象的稳妥路径：Python 侧导出矩阵/元数据表 → R 侧构建；或只用 Seurat 当容器（如 hdWGCNA）。
 
 ## Installation
 
 ```r
 if (!requireNamespace("remotes", quietly = TRUE)) install.packages("remotes")
-remotes::install_github("mengxu98/scop")
-# NOTE for upgraders: 0.8.0 → 0.8.9 pulls in heavy new deps (thisplot/thisutils/
-# Signac/etc). If install fails on dependency resolution, install Seurat from
-# CRAN first as BINARY (type="binary") to avoid source-compile timeouts, then
-# install_github("mengxu98/scop", upgrade=FALSE) to avoid re-touching deps.
-
-# Python interop (scop calls some Python tools via reticulate):
-scop::check_python()           # verify reticulate + Python env
-scop::PrepareEnv("scvelo")     # install a Python tool into the scop env
-scop::ListEnv()                # list installed Python tools
+remotes::install_github("mengxu98/scop", upgrade = "never")
+# install_github 卡住时（本机曾挂 25 分钟）：curl 下载 zip → remotes::install_local()
+scop::check_python()                 # reticulate + Python 环境
+scop::PrepareEnv("celloracle")       # 需要某个 Python 工具时再装（见上一节坑 1）
+scop::ListEnv(); scop::env_requirements()
 ```
 
-Key R deps: `Seurat` (>=5.0.2; CRAN), `SeuratObject`, `Signac`, `ggplot2`, `ComplexHeatmap`, `reticulate`, plus scop's own `thisplot` (>=0.4.3) + `thisutils` (>=0.4.8) + `uwot`.
+Imports：`Seurat`、`SeuratObject`、`thisplot (>= 0.4.7)`、`thisutils (>= 0.5.3)`；`Signac`、`ComplexHeatmap`、`SingleCellExperiment` 等已降为 Suggests（用到对应功能时才需要）。
 
-## Interop with Python / AnnData
+## 与 Python / AnnData 互转
+
+```r
+srt   <- adata_to_srt(adata)       # AnnData -> Seurat
+adata <- srt_to_adata(srt)         # Seurat -> AnnData（velocity 的 spliced/unspliced 层会保留）
+srt   <- h5ad_to_srt(path)         # 小文件可用；大文件见上文坑 2
+loom  <- loom_to_srt(path)         # 纯 R（rhdf5），保留 spliced/unspliced
+spe   <- srt_to_spe(srt); srt <- spe_to_srt(spe)
+```
+
+转换是元数据最容易丢的边界：转换前后核对 `colnames(srt@meta.data)` / `adata.obs` 列。
+
+## 标准流程（一次调用）
 
 ```r
 library(scop)
-srt    <- adata_to_srt(adata)        # AnnData (Python) -> Seurat (verified)
-adata  <- srt_to_adata(srt)          # Seurat -> AnnData (verified)
-# Python env management (verified):
-scop::check_python(); scop::PrepareEnv("scvelo"); scop::ListEnv(); scop::RemoveEnv()
-```
-
-> **NEW in 0.8.9** (previously NOT in scop 0.8.0): direct file/object converters `h5ad_to_srt` / `srt_to_h5ad`, `loom_to_adata` / `loom_to_srt`, `spe_to_srt` / `srt_to_spe` (SpatialExperiment), `spata2_to_srt` / `srt_to_spata2`, `srt_to_giotto` / `giotto_to_srt`, `ConvertHomologs` (cross-species). No more manual round-trip needed.
-
-## Standard Pipeline (one call)
-
-`standard_scop()` runs QC → normalization → HVG → scaling → PCA → neighbors → UMAP → Leiden/Louvain clustering in one go. This is the canonical entry; for fine control run steps individually (see `references/run_verbs_reference.md`).
-
-```r
-srt <- standard_scop(
+srt <- Seurat::Read10X("filtered_feature_bc_matrix/") |> Seurat::CreateSeuratObject()
+srt <- RunStandardWorkflow(
   srt,
-  assay = "RNA",
-  batch = "orig.ident",            # batch key for QC/scaling
-  cluster_resolution = 0.6,        # single value or vector
-  nFeature_min = 300, nFeature_max = Inf,
-  nCount_min = 500,  nCount_max = Inf,
-  mt_max = 20,                     # max mito % (tissue-dependent — diagnose first, see omicverse-pipeline §2 tissue table)
-  normalization = "LogNormalize",  # or "SCT" via SCTransform
-  nVariableFeatures = 2000,
-  npca = 50,
-  reduction = "umap",              # "umap" | "umap2" | "tsne" | "phate" | "pacmap" | "trimap" | "largevis"
-  dims_estimation = TRUE,          # auto-estimate optimal PC number
-  cluster = TRUE,
-  redo_reduction = FALSE
+  workflow          = "single_cell",      # 或 "spatial"
+  normalization_method = "LogNormalize",  # SCT 走 Seurat 原生 SCTransform()
+  HVF_method        = "vst", nHVF = 2000,
+  linear_reduction  = "pca", linear_reduction_dims = 50,
+  nonlinear_reduction = "umap",
+  cluster_algorithm = "louvain", cluster_resolution = 0.6,
+  cores = 4L, seed = 11
 )
 ```
 
-> **Full Run\* verb enumeration** (verified against scop 0.8.9; 133 Run\* verbs + 181 helpers across QC / DR / Clustering / Integration / Annotation / DE / Trajectory / Velocity / CCC / GRN / Spatial domains / Spatial deconvolution / Compositional DA / CNV / Pathway / Reference mapping / Datasets): see `references/run_verbs_reference.md`. That file also has the (now much shorter) **Capability gaps** table — capabilities NOT wrapped in scop and the standalone package to use instead. SKILL is the workflow + decisions; that file is the API lookup.
+参数名以上游签名（pkgdown `reference/RunStandardWorkflow.html`）为准——旧文档里的 `batch=`、`nFeature_min=`、`mt_max=`、`npca=`、`nVariableFeatures=`、`dims_estimation=` **都不是形参**，传进去会被 `...` 静默吞掉。QC 阈值走 `RunCellQC()`：
 
-## Integration method ranking (2024-2026 benchmarks)
+```r
+srt <- RunCellQC(srt, split.by = "sample",       # 逐样本跑 QC 再合并
+                 db_method = "scDblFinder",      # "Scrublet" | "DoubletDetection" | "scds_cxds/bcds/hybrid"
+                 UMI_threshold = 3000, gene_threshold = 1000, mito_threshold = 20,  # 阈值先诊断再定
+                 return_filtered = TRUE)         # FALSE = 只打标签
+```
 
-**Harmony / scVI / scANVI** are the SOTA defaults for the vast majority of single-cell integration. BBKNN is **only** worth considering for ultra-fast >500k-cell alignment (Luecken et al. Nat Methods 2022; OpenProblems v2 show it is otherwise outperformed). fastMNN is acceptable but no longer first-choice. **Combat is for bulk only — not recommended for scRNA-seq.** In scop, the unified entry is `integration_scop(object_list, method='Harmony', ...)` — `method` accepts Harmony / fastMNN / LIGER / scVI etc. (verify the method string against `?integration_scop` for your scop version).
+## 整合
 
-## When to Use scop vs omicverse
+```r
+integrated <- RunIntegration(
+  srt_merge = merged,                 # 或 srt_list = list(...)
+  batch = "orig.ident",
+  integration_methods = "Harmony",    # 可传多个方法向量（需 append = TRUE，依次执行）
+  compute_lisi = TRUE, compute_metrics = TRUE,
+  metrics_batch_col = "orig.ident", metrics_celltype_col = "celltype"
+)
+# 方法选项：Uncorrected/Seurat/CCA/RPCA/scVI/PeakVI/PoissonVI/WNN/MultiMAP/GLUE/scVI5/MNN/fastMNN/
+#           fastMNN5/Harmony/Harmony5/Scanorama/BBKNN/CSS/Coralysis/LIGER/Conos/ComBat
+bench <- RunIntegrationBenchmark(srt, batch = "orig.ident", celltype = "celltype",
+                                 methods = c("Uncorrected", "Harmony"))          # scIB 风格 iLISI/cLISI/ASW/ARI/NMI
+IntegrationBenchmarkPlot(bench, plot_type = "box")       # 取代已删除的 LISIPlot()
+```
 
-| Situation | Use |
+Harmony / scVI 是多数场景的默认；BBKNN 只用于超大数据的快速对齐；ComBat 只适合 bulk。整合后的降维只用于可视化/聚类/差异丰度，**不做 DE**。
+
+## 差异表达（`RunDEtest`）
+
+```r
+# 发表级：样本级 pseudobulk（供体是统计单位）
+de <- RunDEtest(srt, group.by = "celltype",
+                test.use = "edgeR",            # 样本级："edgeR" | "limma" | "DESeq2" | "dream"
+                sample_col = "donor",          # 生物学样本 ID（必需）
+                condition_col = "condition",   # 条件标签（必需）
+                group1 = "Disease", group2 = "Control",
+                min.cells.sample = 10,         # 每个 (celltype, sample) 少于 10 个细胞则丢弃该样本
+                p.adjust.method = "BH")
+VolcanoPlot(de); DEtestPlot(de); DEtestManhattanPlot(de); DEtestRingPlot(de)
+
+# 细胞级 wilcox 只用于探索/ marker（默认 test.use = "wilcox"）
+mk <- FindAllMarkers(srt, only.pos = TRUE)
+```
+
+`min.cells.sample` 会静默丢样本：跑完核对每个 celltype 实际进入检验的样本数并写进图注（cheatsheet [A19]）。配对设计用 `design = ~ donor + condition` 加 `contrast`（仅 edgeR）。
+
+## 差异丰度（组成）
+
+```r
+srt <- RunMilo(srt, group.by = "celltype", split.by = "condition", sample.by = "donor",
+               comparison = list(c("Disease", "Control")), backend = "cpp")
+srt <- RunscCODA(srt, group.by = "celltype", split.by = "condition", sample.by = "donor")
+srt <- RunPropeller(srt, group.by = "celltype", split.by = "condition", sample.by = "donor")
+```
+
+`sample.by` 必须是**生物学样本**列（dev main 起强制；伪样本只算描述性）。比例之和为 1，不要对比例表做卡方/Fisher。
+
+## 空转
+
+```r
+srt <- ReadSpatialData("spaceranger_out/", technology = "visium")   # "visium_hd" | "xenium" | "atera"（dev）
+# visium/visium_hd/xenium 的读取委托给 Seurat；visium_hd 的 bin.size 可传 8、16、"polygons" 或混合
+srt <- RunCell2location(srt, result_dir = "c2l/", reference = ref_srt,
+                        reference_label = "celltype", N_cells_per_location = 30, detection_alpha = 20)
+srt <- RunRCTD(srt, reference = ref_srt, reference_label = "celltype")      # 或 RunSPOTlight / RunCARD / RunSTdeconvolve
+SpatialDeconvolutionPlot(srt); Cell2locationPlot(srt)
+srt <- RunBANKSY(srt, ...); srt <- RunBayesSpace(srt, ...); srt <- RunSmoothClust(srt, ...)
+srt <- RunSpatialVariableFeatures(srt, ...); srt <- RunSpatialNeighborhood(srt, ...)
+SpatialNeighborhoodProfile(srt, ...)     # 多个原始坐标距离上的邻域计数/比例（不写回对象）
+srt <- RunSpatialIntegration(srt, method = "PRECAST", sample.by = "sample")  # 多切片对齐
+```
+
+空间规则（上游 0.9.x 起）：多图像对象必须显式 `image =`；距离敏感的分析默认用**原始采集坐标**；坐标契约已到 v3，旧结果要重跑。去卷积丰度 ≠ 细胞存在（cheatsheet [A15]）。
+
+## 其它常用入口
+
+```r
+RunCellTypist(srt, ...)  | RunSingleR(srt, ...)  | RunKNNPredict(srt, ...)      # 注释
+RunMonocle3(srt) | RunSlingshot(srt) | RunPalantir(srt) | RunCellRank(srt)     # 轨迹
+RunSCVELO(srt, ...)                                                       # velocity（需 reticulate + scvelo）
+RunCellChat(srt, group.by = "celltype") | RunLIANA(srt, group.by = ...)    # 通讯
+RunCOMMOT(srt, group.by = "celltype", species = "human", distance.threshold = 500)  # 空间通讯（独立 conda env）
+RunSCENIC(srt, ...) | RunSCENICPlus(srt, ...)                             # GRN
+RunCellOracle(srt, perturbation = c(GeneX = 0), group.by = "celltype", base_grn = tf_info)  # GRN 虚拟 KO
+RunCNV(srt, method = "copykat")   # "copykat" | "fastCNV" | "scevan" | "infercnv" | "numbat"（CaSpER 已移除）
+```
+
+完整函数清单按 17 个类别列在 `references/run_verbs_reference.md`。调用任何 `RunX` 之前看 `?scop::RunX`——每个动词包的是一个原生函数，形参名常与你记忆里的不同。
+
+## 何时用 scop / omicverse / 独立包
+
+| 情况 | 选择 |
 |---|---|
-| Python-only environment, large-scale, AnnData-native | `omicverse-pipeline` skill |
-| R/Seurat environment, or user prefers R | **scop (this skill)** |
-| Tool wrapped in BOTH (CellChat, SCENIC+, Milo, RCTD, BANKSY, SecAct, cell2location, GSVA, Augur, …) | **either** — pick by your primary ecosystem. Since 0.8.9 scop wraps nearly everything omicverse does for these tools |
-| Tool NOT in scop (moscot / CellOracle / SpatialGlue / MENDER / BINARY / GraphST / COMMOT / Baysor / bin2cell / cellpose) | **standalone packages** — see Capability gaps in `references/run_verbs_reference.md` |
-| Python-native spatial workflow (Visium HD bin2cell, cellpose pipeline) | `spatial/multiomics` (omicverse Python) |
-| Tool only in omicverse (AnnDataOOM million-cell backend, STAGATE/SpaceFlow/GASTON Python spatial) | `omicverse-pipeline` / `spatial/omicverse-spatial` |
-| Need both ecosystems | Convert via `srt_to_adata` / `adata_to_srt` (or new `h5ad_to_srt` / `spe_to_srt` etc in 0.8.9) |
+| 主要在 R/Seurat 里工作 | scop |
+| 主要在 Python/AnnData 里工作 | scanpy/scvi-tools 原生或 `omicverse-pipeline` |
+| 两个生态都要 | `adata_to_srt()` / `srt_to_adata()`，转换后核对元数据 |
+| 只用一个 R 包（miloR、NicheNet、hdWGCNA） | 直接调原包——少一层包装少一处参数漂移 |
+| 工具不在 scop 里（moscot、STAGATE 系、hdWGCNA…） | 独立包 |
 
-## Discipline (apply throughout)
+**实战提示**：fetal_heart 项目里 scop 只试过一次就回退到直接调 miloR（见上文两个坑）。包装层适合"快速搭标准流程"；对要进论文的关键步骤，直接调原包更容易控制参数和溯源。
 
-- **DE rigor**: `RunDEtest` with `cells.group.by` for pseudobulk; avoid per-cell Wilcoxon for publication DE.
-- **Batch-corrected embeddings for visualization/clustering only** — never feed integrated reductions into `RunDEtest`.
-- **Preserve raw**: keep a non-normalized assay; `RecoverCounts()` to restore.
-- **Conservative claims**: communication/trajectory/CNV are hypotheses — "associated with", not "regulates".
-- **Spatial deconvolution**: report method + reference + quality metric; cross-check with marker co-expression.
-- **Reproducibility**: record scop + Seurat versions; `sessionInfo()`; set seeds where tools expose them.
+## 0.8.9 → 0.9.x 迁移表（本机升级后旧脚本要改的地方）
 
-## Prerequisites (where data comes from)
-
-- **scRNA-seq raw data** → 10x matrices from Cell Ranger / STARsolo (`Seurat::Read10X`), or convert h5ad/loom/SPE directly via `h5ad_to_srt` / `loom_to_srt` / `spe_to_srt` (all wrapped since 0.8.9)
-- **Spatial data** → SpatialExperiment object (for `RunSpatial*` verbs) or Seurat with spatial coords; Giotto/Stereo-seq via `RunGiottoWorkflow`
-- **Annotation reference** (optional, for `RunSingleR` / `RunCellTypist` / `RunScmap` / `RunLabelTransfer` / `RunReferenceMapping`) → annotated reference Seurat object, celldex/CellTypist model, or pre-trained scArches model
-- **loom file** (for RNA velocity) → produced by velocyto, consumed by `RunSCVELO`; or use `loom_to_srt` / `loom_to_adata`
-
-## When to leave this skill (where to go)
-
-- After each analysis batch — **before the next batch** → `single-cell/research-planner` **Phase R** (Review & Re-plan, Core Rule 8): interpret results, discuss with researcher, revise plan
-- Python/AnnData-native large-scale analysis (>1M cells) → `single-cell/omicverse-pipeline` (AnnDataOOM backend)
-- Python-native spatial workflows (Visium HD bin2cell, cellpose segmentation, STAGATE/SpaceFlow/GASTON) → `spatial/multiomics` / `spatial/omicverse-spatial` (scop wraps BANKSY/BayesSpace/Giotto in R, but Python-native platforms need omicverse)
-- Spatial proteomics (CODEX/IMC) → `spatial/proteomics`
-- Perturbation prediction (unmeasured experiments; GRN-based virtual KO) → `single-cell/perturbation`; measured-perturbation analysis → `single-cell/perturbation`
-- Move Seurat results back to Python for plotting → `srt_to_adata`, then `visualization/figure-production`
-- Assemble publication-grade multi-panel figures → `visualization/figure-production`
-- Write Methods / figure legends → `presentation/manuscript-writing`
+| 0.8.9（旧） | 0.9.x（新） |
+|---|---|
+| `standard_scop(srt, ...)` | `RunStandardWorkflow(object, ...)` |
+| `integration_scop(..., integration_method = )` | `RunIntegration(..., integration_methods = )` |
+| 所有函数的 `srt =` | `object =`（`srt =` 会警告，1.0.0 移除） |
+| `db_scDblFinder()` / `db_Scrublet()` / `db_scds()` / `db_DoubletDetection()` | `RunscDblFinder()` / `RunScrublet()` / `Runscds()` / `RunDoubletDetection()` |
+| `RunBenchmark()` / `BenchmarkPlot()` | `RunSpatialBenchmark()` / `SpatialBenchmarkPlot()` |
+| `ListLIANAResources()` | `ListCCCDB()`；`PrepareCCCDB()` 备库 |
+| `SpatialBackendStatus()` / `ListSpatialMethods()` / `SpatialResultInfo()` | 已删除——结果在 `srt@tools` 里，用各自的访问/绘图函数（`GetSpatialResult()` 仍导出） |
+| `RunSpatialDWLS()`、`RunSpatialQM()`、`RunSemla*()`、`RunGiotto*()` 及 `AddGiottoToSeurat()`/`SeuratToScopGiotto()`、`srt_to_spata2()`/`spata2_to_srt()`、`ListScopDatasets()`/`LoadScopDataset()` | 已删除（`srt_to_giotto()`/`giotto_to_srt()` 仍在） |
+| `LISIPlot()` | `IntegrationBenchmarkPlot(plot_type = "box")` |
+| 线程参数 `n_threads` / `ncores` / `n_cores` | 统一为 `cores =` |
+| `RunCellRank()` / `RunPalantir()` / `RunSCENICPlus()` 的 `allow_approximate`；`CellRankPlot()` 的 `trends/clusters/enrichment/database` | 已移除（dev）——后四个视图改用 `DynamicHeatmap()` / `DynamicPlot()` / `EnrichmentPlot()` |
+| （不存在） | 新增：`RunCOMMOT`、`RunSpaTalk`、`RunSpatialDM`、`RunCellOracle`、`RunCell2location`、`RunCHOIR`、`RunCell2fate`、`RunIREA`、ATAC 套件、`CellStatePlot`、`CellTreePlot` |
 
 ## Key pitfalls
 
-- **scop ≠ Seurat**: scop is a wrapper layer with **133 Run\* verbs** (verified 0.8.9); calling Seurat functions directly does NOT go through this skill — LLMs easily confuse `RunPCA(scop)` with `Seurat::RunPCA`.
-- **Verify before trusting any Run\* verb**: 0.8.9 added 94 new Run\* vs 0.8.0 — some tutorials may still reference the old surface. Before using a `RunX` not in `references/run_verbs_reference.md`, check `exists("RunX", where = asNamespace("scop"))` or run `scripts/scop_api_check.R`.
-- **0.8.0 → 0.8.9 renames**: `RunDimReduction` was split into `RunDimsEstimate` + `RunDimsReduction`; `CellChatPlot` → `SpatialCellChatPlot`. Update old scripts.
-- **Heavy dependency tree**: 0.8.9 introduces thisplot/thisutils/Signac + many tool-specific deps. If install fails, install Seurat as CRAN **binary** first, then `install_github(..., upgrade=FALSE)` to avoid source-compile timeouts.
-- **Python ↔ R object conversion**: `srt_to_adata` / `adata_to_srt` is the boundary and may drop metadata/assay — verify obs/var columns before and after conversion.
-- **Run\* argument pass-through**: each Run\* wraps a native R/Python function whose parameter names may differ (e.g. `RunHarmony2` vs `harmony::RunHarmony`, `RunSCENICPlus` vs `scenicplus.SCENIC+`) — check `?scop::RunX` for the real signature, do not rely on memory.
-- **RunHarmony does not exist** — scop ships `RunHarmony2` and the unified `integration_scop(method='Harmony', ...)`. Prefer `integration_scop` as the entry.
-- **DE still requires pseudobulk**: `RunDEtest` defaults to per-cell Wilcoxon; for publication-grade single-cell DE switch to pseudobulk (aggregate by sample × cell type, then DESeq2/edgeR) — meta-methodology principle ③.
-- **Spatial backend check**: before spatial `Run*` verbs, run `SpatialBackendStatus()` to confirm the spatial backend (SpatialExperiment etc) is wired up.
-- After finishing, run `scripts/postcheck.py` (repo root) to verify: DE used pseudobulk, Padj reported, integration diagnostics done, deconvolution quality assessed.
-- **代码台账 (Core Rule 9 / cheatsheet A10)**: R 步骤同样落 ipynb——每步 `Rscript step.R` 成功后 `python scripts/nb_log.py <nb> -t "RunXxx" -c step.R -o step.log --kernel r`（notebook 会建成 R 内核）；Run\* 分析代码不允许只留在临时 .R 文件里。
+- **存在 ≠ 参数对**：`scop_api_check.R` 现在同时核对文档里调用的**形参名**（被 `...` 吞掉的参数是静默错误）。
+- **`RunDEtest()` 默认是细胞级 wilcox**；发表级 DE 必须给 `test.use`/`sample_col`/`condition_col`。
+- **`min.cells.sample`、QC、整合都会丢样本/细胞**：每一步后报告每样本细胞数（cheatsheet [A14]）。
+- **包装层的 Python 环境会变**：`PrepareEnv()` 动环境；`RunCellOracle`/`RunCOMMOT` 默认各自用隔离环境（`celloracle_env`、`commot_env`）。
+- **ATAC/Signac 相关功能是可选依赖**：`CheckATACData()` 先确认数据契约。
 
 ## Resources
-- `references/run_verbs_reference.md` — 133 verified Run\* verbs organized by domain (QC/DR/Integration/Annotation/DE/Trajectory/Velocity/CCC/GRN/Spatial/Deconvolution/Composition/CNV/Pathway) + (short) Capability gaps table
-- `scripts/scop_api_check.R` (repo root) — re-verify scop API surface after any scop upgrade
+
+- `references/run_verbs_reference.md` — 按类别的完整函数清单 + capability gaps + 迁移要点
+- `scripts/scop_api_check.R`（repo root）— 升级后核对函数存在性与参数名

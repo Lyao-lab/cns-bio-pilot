@@ -59,13 +59,33 @@ def check_h5ad(path, species=None, meta_col=None, meta_file=None):
     else:
         import h5py
         with h5py.File(path, 'r') as f:
-            X = f['X'] if isinstance(f['X'], h5py.Dataset) else \
-                f['X'][('data' in f['X'] and 'csr_matrix' in f['X'].keys() and 'csr_matrix') or
-                       ('csc_matrix' in f['X'].keys() and 'csc_matrix') or list(f['X'].keys())[0]]
-            # 大文件只采 X 的前 1000 行切片（h5py 不支持步进行采，取前块即可满足 sanity 目的）
-            Xd = X[:min(1000, a.n_obs), :min(500, a.n_vars)]
-            dense = np.asarray(Xd) if isinstance(Xd, np.ndarray) else \
-                np.asarray(Xd[()] if hasattr(Xd, 'shape') else Xd)
+            nr = min(1000, a.n_obs)
+            nc = min(500, a.n_vars)
+            X = f['X']
+            # 大文件只采前块；稀疏组须用 indptr 还原二维子矩阵，不能直接切 data。
+            if isinstance(X, h5py.Dataset):
+                dense = np.asarray(X[:nr, :nc])
+            else:
+                encoding = X.attrs.get('encoding-type')
+                dense = np.zeros((nr, nc), dtype=np.float64)
+                if encoding == 'csr_matrix':
+                    ptr = X['indptr'][:nr + 1]
+                    nnz = int(ptr[-1])
+                    dat = X['data'][:nnz]
+                    col = X['indices'][:nnz]
+                    row = np.repeat(np.arange(nr), np.diff(ptr))
+                    keep = col < nc
+                    np.add.at(dense, (row[keep], col[keep]), dat[keep])
+                elif encoding == 'csc_matrix':
+                    ptr = X['indptr'][:nc + 1]
+                    nnz = int(ptr[-1])
+                    dat = X['data'][:nnz]
+                    row = X['indices'][:nnz]
+                    col = np.repeat(np.arange(nc), np.diff(ptr))
+                    keep = row < nr
+                    np.add.at(dense, (row[keep], col[keep]), dat[keep])
+                else:
+                    raise ValueError(f'Unsupported backed X encoding: {encoding!r}')
         a.file.close()
     if not np.isfinite(dense).all():
         R.add("S2", FAIL, f"矩阵含 NaN/Inf（抽样 {np.isnan(dense).mean():.1%}）——载入/写出事故")

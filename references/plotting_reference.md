@@ -483,7 +483,7 @@ plot_kde(data=df, x='expr', hue='group', save='AA_kde')
 
 ### 3.19 Histogram（直方图——QC 标配）
 
-**统一入口**（ov.pl.hist 优先，mpl 兜底）：QC 标配——n_genes/pct_mt/total_counts 分布必查。
+**统一入口**（`ov.pl.histplot` 优先，mpl 兜底）：QC 标配——n_genes/pct_mt/total_counts 分布必查。
 
 ```python
 from cns_style import plot_histplot
@@ -580,7 +580,7 @@ plot_forest(data=meta_df, estimate='effect', lower='ci_low', upper='ci_high',
 
 ### 3.27 Regression plot（回归散点）
 
-**统一入口**（ov.pl.regression 优先，mpl 兜底）：相关性分析标配——散点 + 拟合线 + CI 带。
+**统一入口**（`ov.pl.regplot` 优先，mpl 兜底）：相关性分析标配——散点 + 拟合线 + CI 带。
 
 ```python
 from cns_style import plot_regplot
@@ -603,7 +603,7 @@ plot_ccc_heatmap(adata, plot_type='heatmap', save='AK_ccc_heatmap')
 
 ### 3.29 PCA variance ratio（PCA 方差比——QC 标配）
 
-**统一入口**（ov.pl.pca_variance_ratio 优先，mpl 兜底）：QC 标配——看前 n 个 PC 解释方差，决定选多少个 PCs。
+**统一入口**（`ov.pl.plot_pca_variance_ratio` 优先，mpl 兜底）：QC 标配——看前 n 个 PC 解释方差，决定选多少个 PCs。
 
 ```python
 from cns_style import plot_pca_variance
@@ -1027,3 +1027,10 @@ fig, ax = plot_spatial(adata_sp, color='Cxcl12', save='C_spatial')
 > polish_axes(ax2)
 > save_panel(fig, 'C_spatial_quant')
 > ```
+## 6. 实战坑（统计图型；来自视觉门逐轮返工）
+
+- **近零柱内标签**：柱宽小于标签宽度时，白字会被裁成碎片——`|v|` 低于阈值时把标签外置并用深色。
+- **窄面板：统计注释 vs 手工图例**：注释宽度接近轴宽的 2/3 时，左对齐会撞右侧图例、右对齐会贴左轴——注释右对齐到 0.70、图例从 ≥0.74 起，两端各留 ≥0.04 轴隙；或把注释拆成短行。
+- **隐藏轴的幽灵刻度**：`ax.axis('off')` 的轴仍带默认刻度标签，`assert_no_text_overlap` 会量到它们——save 前 `ax.set_xticks([]); ax.set_yticks([])`。
+- **视口外幽灵刻度**：`MultipleLocator` 生成的视窗外刻度（如 −0.5/1.5）也在 `get_yticklabels()` 里，会触发误报——显式 `set_yticks`，或断言前按 ylim 裁剪。
+- **缩放后的有效字号**：有效字号 = 画布字号 ×（显示宽度 / 实际宽度）；报告用面板的地板取 8.4pt@0.95 缩放，否则过不了字号门。

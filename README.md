@@ -1,97 +1,66 @@
 # CNS Bio-Pilot
 
-[![version](https://img.shields.io/badge/version-23.4-blue)](#) [![skills](https://img.shields.io/badge/sub--skills-15-green)](#) [![engine](https://img.shields.io/badge/engine-OmicVerse%20V2%20%2B%20scop%20%2B%20perturbation-orange)](#)
+[![version](https://img.shields.io/badge/version-24.0-blue)](#) [![skills](https://img.shields.io/badge/sub--skills-15-green)](#) [![engine](https://img.shields.io/badge/engine-scanpy%20%2F%20scvi--tools%20%2F%20omicverse%20%2F%20Seurat--scop-orange)](#)
 
 Single-cell + spatial transcriptomics bioinformatics skill library. Router architecture: read `SKILL.md` → pick ONE sub-skill → execute.（版本以 SKILL.md metadata 为唯一源）
 
 ## Quick Start
 
 ```bash
-# Environment (see compat.yaml for versions)
-conda activate sc          # omicverse + scanpy + pertpy + spatialdata + tangram
-conda activate regvelo     # scvelo（sc env 无 scvelo，2026-09-21 实测）
-conda activate st          # squidpy (spatial stats) + decoupler 2.x
-# R/scop: ~/miniforge3/envs/scop_env/bin/Rscript  (conda scop_env, R 4.5.3, scop 0.8.9)
+# 环境（版本见 compat.yaml；用绝对路径调用，不要 conda activate）
+~/miniforge3/envs/sc/bin/python  ...          # omicverse 2.3.1 + scanpy/scvi-tools/cell2location/pertpy + cns_style
+~/miniforge3/envs/st/bin/python  ...          # squidpy 1.8.2 + decoupler 2.2.0
+~/miniforge3/envs/scop_env/bin/Rscript ...    # R 4.5.3 + Seurat 5.5.1 + scop 0.8.9（上游 0.9.2）
 
-# After any package upgrade:
-python scripts/api_check.py --diff    # see what changed
-python scripts/api_check.py           # full verification
-```
-# Skill 自检（改任何文件后）
-python evals/check_all.py   # lint+consistency+freshness+desc 一键
+# 装包或升级后
+python scripts/api_check.py --diff            # omicverse / pertpy：文档 API 是否还在
+Rscript scripts/scop_api_check.R              # scop：函数存在性 + 文档里调用的形参名
 
-
-## Architecture
-
-```
-SKILL.md (router)
-├── compat.yaml (package versions — single source of truth)
-├── evals/               # 路由/触发回归测试 + 结构 lint（改 SKILL.md 后必跑 sync_prompts.py）
-├── references/
-│   ├── figure_guide.md (visual specs + three iron rules + real-world lessons)
-│   ├── figure_templates.md (主图顺序模板库：领域卡 C1-C15 × 研究型 T1-T6，506 篇 CNS 泛化)
-│   ├── domain_exemplars.md (45 篇领域代表作逐篇主图序列——模板的实例层)
-│   ├── plotting_reference.md (runnable code templates for every chart type)
-│   ├── dispatch_cheatsheet.md (A1-A10/B1-B9/C1-C4/D1-D6/E1-E6 硬规则——派发子任务必注入)
-│   ├── tool_registry.md (cns_style 51 个 plot_* + 校验脚本统一索引)
-│   ├── bigfig_deck_playbook.md (大 fig/PPT 组合体管线与验收门)
-│   ├── omicverse_skills_examples.md (external patterns from omicverse-skills repo)
-│   ├── meta_methodology.md (8 self-check principles + step-gate + hypothesis ledger)
-│   ├── omicverse_guide.md (ov.* API cheat-sheet)
-│   ├── analysis_reference.md (analysis code templates index)
-│   ├── story_builder.md (results → biological narrative)
-│   ├── discovery_miner.md (analysis → candidate discoveries)
-│   └── analysis/         # 知识层（decision_guide/analysis_flow/paper_paradigms 含 5 链 A-E+7 方向要素/discipline/stats_convention）
-│       └── templates/    # 模板层（可执行分析代码：setup/sc_basic/sc_annotation/sc_downstream/sc_perturbation_state/spatial/bulk）
-├── scripts/
-│   ├── cns_style/ 包 (one-shot aesthetics + smart_plot plot_* 统一入口，51 个)
-│   ├── api_check.py (API verification + --diff mode)
-│   ├── postcheck.py (scientific rigor auto-check)
-│   ├── nb_log.py (CLI 模式代码落 ipynb 台账，规则 A10)
-│   └── scop_api_check.R (scop API verification)
-└── skills/ (15 sub-skills)
-    ├── single-cell/
-    │   ├── omicverse-pipeline (QC→cluster→annotate→DE→CCC→trajectory)
-    │   ├── scop (R/Seurat, 133 Run* verbs)
-    │   ├── rna-velocity (scvelo + CellRank)
-    │   ├── perturbation (measured Perturb-seq + in silico prediction)
-    │   └── research-planner (study design, zero-code)
-    ├── spatial/
-    │   ├── omicverse-spatial (domains/SVG/CCC)
-    │   ├── deconvolution (Python 五法 + scop R 系 SPOTlight/CARD)
-    │   ├── multiomics (Visium HD/Stereo-seq/segmentation)
-    │   └── proteomics (CODEX/IMC)
-    ├── general-bio/
-    │   └── omicverse-bulk (DE/GSEA/WGCNA/PPI)
-    ├── visualization/
-    │   ├── figure-production (design→render→assemble, ALL figure types)
-    │   └── scientific-schematics (mechanism diagrams/graphical abstract)
-    └── presentation/
-        ├── manuscript-writing (Methods/Results/Legends)
-        ├── scientific-slides (PPT/Beamer)
-        └── web-report (自包含 HTML 报告)
+# 改 skill 任何文件后
+python evals/check_all.py                     # lint + consistency + freshness + desc_overlap
+python evals/sync_prompts.py                  # 改了路由之后，同步评测 prompt 再跑 route/trigger
 ```
 
-## Figure Production Pipeline
+## 一个任务怎么走
+
+1. **路由** — `SKILL.md` 的 Quick Route 选一个子 skill（一次只加载一个）。
+2. **护栏** — `SKILL.md` §Guards（13 条，每条带原因）；细则与 A–F 编号在 `references/dispatch_cheatsheet.md`。
+3. **分析** — 做什么查 `references/analysis/`（decision_guide / analysis_flow / paper_paradigms），怎么写查 `references/analysis/templates/`。
+4. **出图** — `skills/visualization/figure-production`（`scripts/cns_style/` 的 `plot_*` 统一入口）；主图顺序查 `references/figure_templates.md`。
+5. **交付** — `skills/presentation/*`（PPT / HTML 报告 / 手稿）+ 对应机检（postcheck、qa_deck、edge_sweep、deck_gate）。
+
+## 目录
 
 ```
-Phase 1: DESIGN (narrative spine → outline.json；整篇顺序先查 references/figure_templates.md §0 路由)
-Phase 2: RENDER (each panel independently → save PDF → verify aesthetics)
-Phase 3: ASSEMBLE (pre-verified PDFs → composite figure)
+SKILL.md                 路由 + 护栏 + 环境表
+compat.yaml              包版本的唯一来源（含 upstream vs local 的差异与 breaking changes）
+skills/                  15 个子 skill：single-cell / spatial / general-bio / visualization / presentation
+references/
+  dispatch_cheatsheet.md 规则 A–F（执行者必读；派发子任务时注入）
+  analysis/              决策层（decision_guide / analysis_flow / paper_paradigms / robustness_recipes / stats_convention）
+    templates/           代码模板（setup / sc_basic / sc_annotation / sc_downstream / spatial / bulk / sc_perturbation_state）
+  plotting_reference.md  绘图代码速查        figure_guide.md   视觉规格 + 图型决策表
+  figure_templates.md    主图顺序模板库      domain_exemplars.md  45 篇代表作的主图序列
+  story_builder.md / discovery_miner.md      结果 → 发现 → 故事
+  spatial_frontiers_2026.md                  空转选型与 2026 基准裁决（季度 review）
+  deep_review_protocol.md                    定稿前的数字门
+scripts/
+  cns_style/             绘图包（52 个 plot_*、save_panel、finalize_figure、assert_no_text_overlap）
+  postcheck.py / data_sanity.py / nb_log.py  分析后机检 / 分析前数据门 / 代码台账
+  api_check.py / scop_api_check.R            升级后 API 自检
+  compose_bigfig.py / deck_gate.py / edge_sweep.py / render_slides.py   组合体流水线
+evals/                   路由/触发回归评测 + 结构机检
 ```
 
-Never draw-and-assemble simultaneously. Each panel must be independently rendered and verified before assembly.
+## 设计原则（v24）
 
-## Core Rules
+- **规则少，带原因。** 护栏只有 13 条，每条写清"为什么"和"哪个脚本查"；方法选择是判断，不是规则（`references/guards_vs_guides.md`）。
+- **统计单位是生物学样本。** 单细胞 DE 走 pseudobulk；空间单切片是描述性；共享协变量先校正；展示的量必须等于检验的量。
+- **版本只有一个来源。** `compat.yaml` 同时记录本机版本与上游最新版；文档不硬编码版本号，升级后跑两个 api_check。
+- **只写验证过的 API。** 包装层（omicverse / scop）的参数名会漂移，写错的名字常被 `...` 静默吞掉——所以 `scop_api_check.R` 核对形参名。
+- **引擎按实际用。** scanpy/scvi-tools 与 Seurat 是主力，omicverse/scop 包装层是可选项；只调一个 R 包时直接调原包。
+- **坑进文档，不进记忆。** 踩到新坑一行回流到 `references/pitfall_inbox.md`，季度 triage 蒸进正式文档。
 
-1. **Fact-based; never fabricate.** Missing info → `[AUTHOR TO SPECIFY]`.
-2. **Pseudobulk for single-cell DE.** Per-cell Wilcoxon inflates false positives.
-3. **Search before implementing.** omicverse/scop → standalone → adapt → from-scratch (last resort).
+## 版本管理
 
-## Version Management
-
-Package versions declared in `compat.yaml`. After upgrading:
-```bash
-python scripts/api_check.py --diff   # reports exact changes in one command
-```
-Update `compat.yaml` verified_against, fix any removed APIs. No more hardcoded version strings scattered across files.
+包版本声明在 `compat.yaml`。升级后：`python scripts/api_check.py --diff` → 更新 `verified_against` → 修掉被删除的 API。

@@ -1,8 +1,9 @@
 你是 cns-bio-pilot 的路由器。阅读下面的路由规则，针对用户请求选择唯一一个最合适的子 skill。
 
 # 输出要求（严格遵守）
-- 只输出一行：选中的子 skill ID，必须从下方列表中原样选择
-- 若请求与所有子 skill 都无关，输出 NONE
+- 执行型请求：只输出一行，选中的子 skill ID，必须从下方列表中原样选择
+- 知识查询型请求（只命中下方规则里 \`ref:\` 开头的行）：只输出该行右端的目标文档路径（如 references/figure_templates.md）
+- 与下方所有行都无关：输出 NONE
 - 不要输出任何解释、标点或多余字符
 
 # 可选子 skill ID
@@ -60,14 +61,14 @@
 | 研究设计 / 规划 / study design | `single-cell/research-planner` |
 
 > **优先级**：平台关键词（高分空转 / Visium HD / Stereo-seq / MERFISH / Slide-seq）命中时一律走 `spatial/multiomics`，其流程内已覆盖 binning 后的聚类/domain 等分析；上表中的 domain / 共定位 / SVG / Ripley 等分析关键词仅对常规分辨率平台（Visium / Xenium）指向 `spatial/omicverse-spatial`。
-> **无命中兜底（越界任务）**：Quick Route 与 Routing Table 均不命中（如 ATAC-seq/ChIP/flow cytometry/宏基因组等本库未覆盖的组学）→ **不加载任何子 skill**，仅以 Core Rules（0-10）+ 用户指令直接执行，并在台账注明「无子 skill 覆盖」；不硬选近似子 skill。复合任务（一句话含分析+绘图+交付）走串行链：分析 skill → Core Rule 8 人门 → `figure-production` → Core Rule 10 交付 skill，逐段交接而非一次全派。
+> **无命中兜底（越界任务）**：Quick Route 与 Routing Table 均不命中（如 ATAC-seq/ChIP/flow cytometry/宏基因组等本库未覆盖的组学）→ **不加载任何子 skill**，仅以 §Guards + 用户指令直接执行，并在台账注明「无子 skill 覆盖」；不硬选近似子 skill。复合任务（一句话含分析+绘图+交付）走串行链：分析 skill → 批次复盘（D1）→ `figure-production` → 交付 skill（E6），逐段交接而非一次全派。
 
 ## Routing Table
 
 | Task | Sub-skill | Engine |
 |---|---|---|
 | scRNA-seq full pipeline (QC→cluster→annotate→DE→CCC→trajectory) | `single-cell/omicverse-pipeline` | omicverse (Python) |
-| R/Seurat pipeline or scop-wrapped tools (133 Run\* verbs) | `single-cell/scop` | scop (R) |
+| R/Seurat pipeline or scop-wrapped tools (146 Run\* verbs in scop 0.9.2/dev) | `single-cell/scop` | scop (R) |
 | RNA velocity / fate inference | `single-cell/rna-velocity` | omicverse + scvelo |
 | Perturbation (measured Perturb-seq OR in silico prediction) | `single-cell/perturbation` | pertpy / CellOracle / scop / Arc State (arc-state CLI) |
 | Study design / research planning (pre-analysis) | `single-cell/research-planner` | zero-code methodology |
@@ -89,7 +90,7 @@
 | 关键词（grep 命中词） | 目标文档 |
 |---|---|
 | 主图顺序 / fig 组织 / 第几张图 / 故事组织成图 / 图谱论文怎么排图 / figure templates | `references/figure_templates.md`（§0 路由：领域 C1-C15 × 故事 T1-T6；506 篇泛化）|
-| 判断 vs 规则 / 要不要破例 / 规则太死 / 过度合规 / 自由度 / 护栏 | `references/guards_vs_guides.md`（护栏 G1-G10 vs 指南两层分界 + 冲突优先级 + 反模式）|
+| 判断 vs 规则 / 要不要破例 / 规则太死 / 过度合规 / 自由度 / 护栏 | `references/guards_vs_guides.md`（护栏 vs 指南两层分界 + 冲突优先级 + 反模式）|
 | 并行 / 多 worker / fan-out / 子任务派发 / spec 契约 / 主 agent 验收 / 编排 | `references/orchestration_playbook.md`（O1-O5：并行口诀 + 五要素契约 + 写者纪律 + 验收表）|
 | 空转选型 / 2026 基准 / SACCELERATOR / 空间基础模型 / spatial FM / 去卷积基准 | `references/spatial_frontiers_2026.md`（§0 第一律 + §1 全管线裁决 + §5 FM 边界）|
 | 3D 重建 / 多切片对齐 / 虚拟切片 / 连续切片 | 同上 §4（适用边界：连续切片 ≥8 张才考虑 3D）|
@@ -97,6 +98,8 @@
 | microniche / 微生态位 / niche 分类器 / niche 定量 | 同上 §1 niche 行（域工具 ≠ niche 工具）|
 | 稳健性 / 敏感性 / 置换检验 / block bootstrap / split-reliability / LOO / 审稿加固 | `references/analysis/robustness_recipes.md`（R1-R6 实战配方带代码骨架）|
 | 审查 / 红队 / 数字核验 / deck 复核 / 深审查 / 投稿前检查 / 版本切换 / 口径声明 | `references/deep_review_protocol.md`（五步审查 + caption-from-table + 版本切换纪律）|
+| 什么数据画什么图 / 数据形态选图 / 图型选择 / 最美观图型 | `references/figure_guide.md` §0.2（数据形态→图型矩阵 + 美观五元规则）＋ §0.1 分析输出路由 |
+| caption 怎么写 / 统计量格式 / 误差棒语义 / n 怎么标 / 空间图配什么 / panel 怎么组织 / 展示规范 | `references/presentation_conventions.md`（CNS 2025-26 实测 24 条：ρ/P/CI/n 格式、箱线逐 panel 定义、空间定量成对、5-9 panel、caption 150-400 词）|
 | 坑 / 踩坑 / 新方法发现 / skill 漂移 | `references/pitfall_inbox.md`（一行回流 inbox + 归属映射）|
 | 统计口径 / 显著性措辞 / 名义显著 / 多重校正怎么写 | `references/analysis/stats_convention.md`（三层口径 + 词汇表，唯一出处）|
 | 大 fig / 拼版 / deck 流水线 / 像素门 / 渲染 | `references/bigfig_deck_playbook.md`（E 系执行体 + §7 数字门 + §8 画布规则）|

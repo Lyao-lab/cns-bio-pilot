@@ -378,7 +378,7 @@ cns_style 包同时支持两层，所有图型默认 ov.pl 优先：
 
 ---
 
-## 10. Layout 三铁律（legend / 文字 / 比例）
+## 10. Layout 四铁律（legend / 文字 / 比例 / 画布）
 
 ### 铁律 1: Legend 永远在右侧外置
 
@@ -405,6 +405,10 @@ cns_style 包同时支持两层，所有图型默认 ov.pl 优先：
 | Bar/Violin | 宽度随组数增长 | `recipe_figsize('bar', n_x=N)` |
 
 反例：UMAP 被拉成椭圆（如 figsize=(6,3) 太扁）→ 用 `recipe_figsize('umap')` 保证正方形。
+
+### 铁律 4: 画布 = 插入框（最终物理尺寸）
+
+面板画布的宽高比要 ≈ 它在 PPT/组合体里的插入框，字号按"最终显示 ≥8pt"反推。不要靠 padding/letterbox 把大画布塞进小框——塞进去之后字只剩 3–7pt，视觉门会在渲染图上逐层抓出来（cheatsheet [B10]）。`finalize_figure` 会把与数据重叠的图例自动移到轴外右侧：窄面板上要手工把图例放在画布内（`transAxes` 定位或关掉自动外移），否则图例出画布（[B9]）。
 
 ---
 

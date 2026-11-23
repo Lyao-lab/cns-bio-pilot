@@ -5,7 +5,7 @@
 
 ---
 
-> **This is the most important phase.** Steps 1-7 produce an *initial* plan — but biology is evidence-driven, not spec-driven. The real research happens in the loop: run a batch → look at results → discuss with the researcher → revise → run the next batch. This is NOT optional (Core Rule 8). Do not treat the initial plan as a fixed spec to execute linearly.
+> **This is the most important phase.** Steps 1-7 produce an *initial* plan — but biology is evidence-driven, not spec-driven. The real research happens in the loop: run a batch → look at results → discuss with the researcher → revise → run the next batch. This is NOT optional (cheatsheet D1). Do not treat the initial plan as a fixed spec to execute linearly.
 
 ### When to enter Phase R
 

@@ -7,8 +7,6 @@ description: 生信发表级图表——逐张迭代设计（看上一张结果�
 
 **触发词**: 画图 / 出图 / figure / UMAP / tSNE / volcano / heatmap / dotplot / violin / 云雨图 / raincloud / 斜率图 / slope / movers / 棒棒糖 / lollipop / QC 卡片 / 趋势小倍数 / 小倍数 / 空间放大 / zoom / inset / Sankey / 命运流 / 状态转换图 / CNV 热图 / inferCNV 可视化 / 轴梯度 / zonation / 距离梯度 / 克隆扩增 / TCR 追踪 / 拼图 / 主图设计 / composite / 发表级 / PAGA / 轨迹 / chord / 细胞通讯 / 空转图
 
-> **派发子任务自守**：本 skill 若再向下派发任何执行子任务，先把 `references/dispatch_cheatsheet.md` 的相关硬规则（A-E）写进子任务 spec——子智能体看不到本会话上下文，没写进 spec 的规则等于不存在。
-
 ## ⚕ 图型域校准（2026-10 空转顶刊频率；选型硬约束）
 
 > 依据 2026-04~10 顶刊 ST 13 篇 panel 盘点（棒棒糖 0 例、森林图 0 例）+ 506 篇库频率，详见 `references/figure_guide.md` §0.1「图型域偏好」。
@@ -25,15 +23,15 @@ description: 生信发表级图表——逐张迭代设计（看上一张结果�
 2. **绘图代码 = per-figure ipynb，一面板一 cell**：每个大 figure 维护一个 notebook（`YYYYMMDD_fig<N>_panels.ipynb`，放 `~/code/<项目>/`），**每个 cell 自包含**（imports + 数据加载 + 绘制 + save_panel），单独重跑该 cell 即可重画该面板；cell 上方英文 markdown 旁注一句话说明。`.py` 面板脚本与 notebook cell 保持镜像（改一边同步另一边）：CLI 批量渲染用 `.py`，修改迭代用 ipynb。
 3. **PPT/composite 由单图拼装**：deck 用 `figure-grid` 等布局直接引用各面板文件拼装；composite 只是打印版附加产物，**不得作为面板的唯一存在形式**。幻灯片引用的每张图必须能回溯到磁盘上的独立 png+pdf。
 
-## 何时使用（When to Use）
-
-## 何时不用（When NOT to use —— 边界镜像路由裁决规则①②）
+## 何时不用（边界）
 
 - **DE 还没算**（诉求是"找差异基因"，画图只是顺带）→ `single-cell/omicverse-pipeline` §8.5（DE 算好再回来美化）
 - **KM/生存曲线**（专属图型）→ `general-bio/omicverse-bulk`
 - **机制示意图/图形摘要**（无数据的 schematic）→ `visualization/scientific-schematics`
 - **做成 PPT/幻灯片**（多页交付而非单面板）→ `presentation/scientific-slides`
 - 图型选择拿不准（多实体单统计量该用什么、棒棒糖能不能用）→ 先查 `references/figure_guide.md` §0.1 决策表 + 「图型域偏好」
+
+## 何时使用
 
 - 用户要画生信发表级图表（单细胞/空转/bulk 任何图型）
 - 要设计主图、迭代 panel 设计、拼 composite
@@ -194,7 +192,7 @@ fig, ax = plot_spatial(adata_sp, color='Cxcl12', save='D_spatial')
 - Cell 1 只跑一次（load adata）；改某 panel 只重跑对应 cell
 - 每个 panel cell 调 `plot_xxx(save='X_name')` → 自动存 PDF 到 `panels/` + 在 cell 输出显示（溯源）
 - `show=False` 可强制不显示（脚本批处理）；`show=True` 强制显示
-- 无 Jupyter 内核（CLI 执行）时：panel 脚本跑完同样要落账——`python scripts/nb_log.py <figure的ipynb> -t "Panel A" -c panel_a.py -f panels/A_umap.png`（Core Rule 9 / A10）；图用 `fmt='png+pdf'` 双格式（PNG 自检 + PDF 交付）
+- 无 Jupyter 内核（CLI 执行）时：panel 脚本跑完同样要落账——`python scripts/nb_log.py <figure的ipynb> -t "Panel A" -c panel_a.py -f panels/A_umap.png`（A10）；图用 `fmt='png+pdf'` 双格式（PNG 自检 + PDF 交付）
 - 拼图在最后一个 cell（命令行 `main.py`）或 `nbconvert --execute` 一键重跑
 
 ---

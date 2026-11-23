@@ -33,18 +33,60 @@ def safe_scanpy_plot(plot_func, *args, **kwargs):
 # 8b. finalize_figure(fig) — mandatory pre-save layout check
 # ============================================================
 
+def _legend_anchor_state(leg):
+    """Snapshot the attributes that place a legend, so a trial move can be undone.
+
+    Only the names that exist on this matplotlib version are kept: 3.11 stores
+    ``_bbox_to_anchor`` (None = parent bbox), older releases also keep ``_bbox_transform``.
+    """
+    v = vars(leg)
+    return {k: v[k] for k in ('_bbox_to_anchor', '_bbox_transform', '_loc') if k in v}
+
+
+def _legend_restore(leg, state):
+    for k, val in state.items():
+        setattr(leg, k, val)
+    leg.stale = True
+
+
+def _legend_clear_of_neighbours(fig, ax, leg, renderer):
+    """True if the legend, where it is now, does not sit on any other axes.
+
+    Only other axes matter: save_panel writes with bbox_inches='tight', so a legend
+    outside this axes but inside no other one is simply included in the saved image.
+    """
+    try:
+        fig.draw_without_rendering()
+        bb = leg.get_window_extent(renderer)
+        for other in fig.axes:
+            if other is ax or not other.get_visible():
+                continue
+            if bb.overlaps(other.get_window_extent(renderer)):
+                return False
+        return True
+    except Exception:
+        return True
+
+
+# candidate outside placements: (anchor in axes coords, legend loc code) — tried in order
+_LEGEND_OUTSIDE = [((1.02, 0.5), 6),      # right of the axes, vertically centred
+                   ((0.5, 1.02), 8),      # above the axes, horizontally centred
+                   ((0.5, -0.22), 9)]     # below the axes, horizontally centred
+
+
 def finalize_figure(fig, move_legend_right=True, check_overlap=True,
                     check_rasterize=True, verbose=True):
     """Mandatory pre-save check: fix legend, detect text overlap, check rasterization.
 
     Call this BEFORE every fig.savefig(). It:
-    1. Moves any in-axes legend to outside-right (铁律1)
+    1. Moves an in-axes legend to outside-right, but only if that spot is inside the
+       canvas and clear of other panels; otherwise the legend stays and a warning says so
     2. Detects text bounding-box overlaps and warns (铁律2)
     3. Warns if large scatter not rasterized (PDF bloat)
 
     Args:
         fig: matplotlib Figure
-        move_legend_right: relocate legends to outside-right
+        move_legend_right: relocate legends to outside-right (when it fits)
         check_overlap: detect text overlaps (requires rendering)
         check_rasterize: warn if >50k points not rasterized
         verbose: print warnings
@@ -59,7 +101,7 @@ def finalize_figure(fig, move_legend_right=True, check_overlap=True,
         renderer = None
 
     for ax in fig.axes:
-        # --- 铁律 1: Legend outside-right ---
+        # --- 铁律 1: Legend outside-right (only when it fits) ---
         if move_legend_right and ax.get_legend() is not None:
             leg = ax.get_legend()
             if renderer:
@@ -67,9 +109,20 @@ def finalize_figure(fig, move_legend_right=True, check_overlap=True,
                     leg_bb = leg.get_window_extent(renderer)
                     ax_bb = ax.get_window_extent(renderer)
                     if leg_bb.overlaps(ax_bb):
-                        leg.set_bbox_to_anchor((1.02, 0.5), transform=ax.transAxes)
-                        leg._loc = 6  # center left
-                        issues.append("Legend moved to outside-right (was overlapping data)")
+                        orig = _legend_anchor_state(leg)
+                        moved = False
+                        for anchor, loc in _LEGEND_OUTSIDE:
+                            leg.set_bbox_to_anchor(anchor, transform=ax.transAxes)
+                            leg._loc = loc
+                            if _legend_clear_of_neighbours(fig, ax, leg, renderer):
+                                moved = True
+                                break
+                        if moved:
+                            issues.append("Legend moved outside the axes (was overlapping data)")
+                        else:
+                            _legend_restore(leg, orig)
+                            issues.append("Legend left in place: every outside spot would sit on a "
+                                          "neighbouring panel - place it by hand")
                 except Exception:
                     pass
             else:
@@ -172,9 +225,21 @@ def assert_no_text_overlap(fig, include_ticks=True, include_legend=True,
                 items.append((f'ax{k} {nm}', lab))
         for t in ax.texts:
             _add(f"ax{k} text '{t.get_text()[:24]}'", t)
-        if include_ticks:
-            for t in list(ax.get_xticklabels()) + list(ax.get_yticklabels()):
-                _add(f"ax{k} tick '{t.get_text()[:24]}'", t)
+        if include_ticks and ax.axison:
+            # Hidden axes keep their default tick labels although nothing is drawn, and
+            # locators (e.g. MultipleLocator) emit ticks outside the view interval that
+            # are never rendered; both used to be measured and raised phantom overlaps.
+            for axis, lim in ((ax.xaxis, ax.get_xlim()), (ax.yaxis, ax.get_ylim())):
+                if not axis.get_visible():
+                    continue
+                lo, hi = sorted(lim)
+                for tk in axis.get_major_ticks():
+                    loc = tk.get_loc()
+                    if not np.isfinite(loc) or loc < lo - 1e-12 or loc > hi + 1e-12:
+                        continue
+                    for lab in (tk.label1, tk.label2):
+                        if lab.get_visible():
+                            _add(f"ax{k} tick '{lab.get_text()[:24]}'", lab)
         if include_legend and ax.get_legend() is not None:
             items.append((f'ax{k} legend', ax.get_legend()))
 

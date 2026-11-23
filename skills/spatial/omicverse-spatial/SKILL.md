@@ -3,8 +3,6 @@ name: omicverse-spatial
 description: 空间转录组全流程（IO→空间邻域→QC→空间域→SVG→通讯→可视化）基于 OmicVerse V2 统一 API，覆盖 Visium/Xenium/Nanostring 等常规分辨率平台（高分平台 Stereo-seq/Visium HD/MERFISH 走 spatial/multiomics）。一个 import omicverse as ov 完成 90% 常规空转分析。当用户要做空间转录组、空间 domain、SVG、空间通讯、空转可视化时触发。
 ---
 
-> **派发子任务自守**：本 skill 若再向下派发任何执行子任务，先把 `references/dispatch_cheatsheet.md` 的相关硬规则（A-E）写进子任务 spec——子智能体看不到本会话上下文，没写进 spec 的规则等于不存在。
-
 ## When NOT to use this skill
 - Spot/cell deconvolution (cell2location/RCTD/Tangram to estimate cell composition) → use `spatial/deconvolution` (`ov.space.Deconvolution` wraps 5 methods)
 - High-resolution platforms (Stereo-seq / Slide-seq / Visium HD subcellular) + cellpose segmentation → use `spatial/multiomics`
@@ -34,10 +32,6 @@ All spatial analysis code templates live in `references/analysis/templates/spati
 **Merged from former skills**: original preprocessing / data-io / domains / neighbors / statistics / visualization / communication / image-analysis (these standalone skills no longer exist; functionality unified in OmicVerse V2). **Deconvolution is NOT in this skill** — cell2location/RCTD etc. go to `spatial/deconvolution`. High-resolution platforms: see `spatial/multiomics`; spatial proteomics: see `spatial/proteomics`.
 
 `pip install omicverse` (V2). Built on scanpy/squidpy/anndata.
-
-> **Iteration reminder**: Run in batches; after each batch return to `research-planner` Phase R (Core Rule 8). Do not auto-run end-to-end.
-
-> **Hypothesis ledger** (Core Rule 7): If you did NOT come from `research-planner`, create a mini `hypothesis_ledger.md` now (H1 + status:pending + unexpected-finding slot). Phase R R1 will update it.
 
 ## 0. Initialization
 
@@ -93,7 +87,7 @@ ov.plot_set()
 - **GraphST** (large data): `pip install GraphST`
 - **MENDER** (2024 Nat Commun, cell-type-aware, fast): standalone
 - **SpatialGlue** (2024 Nat Methods, multi-omics): standalone
-- **BayesSpace** (R): now wrapped in scop 0.8.9 as `RunBayesSpace`; or standalone `BayesSpace` package for low-level API
+- **BayesSpace**（R）：scop 包装为 `RunBayesSpace`；或独立 `BayesSpace` 包
 
 Decision: default STAGATE (wrapped); isoform-aware or continuous-depth domains → GASTON (wrapped); sharp boundaries → BANKSY (standalone); large samples → GraphST (standalone); cell-type-aware speed → MENDER (standalone); multi-omics → SpatialGlue (standalone).
 
@@ -131,7 +125,6 @@ H&E / IF image analysis: ov V2 integrates basic registration; complex registrati
 
 | Need | Go to |
 |---|---|
-| After each analysis batch (domain detection/SVG/CCC/spatial mapping) — **before the next batch** | `single-cell/research-planner` **Phase R** (Review & Re-plan, Core Rule 8) — interpret results, discuss direction with researcher, revise plan |
 | Spot/cell deconvolution (cell2location etc.) | `spatial/deconvolution` |
 | Stereo-seq / high-resolution platform workflow | `spatial/multiomics` |
 | Spatial proteomics (CODEX/IMC/MIBI) | `spatial/proteomics` |

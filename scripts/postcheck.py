@@ -10,27 +10,27 @@ cns-bio-pilot postcheck — 科学严谨性自动校验
 把 cns-bio-pilot 核心原则中【可机检】的部分机械化。不替代人工判断，
 只捕捉最常见的科学错误。每条检查输出 ✅ PASS / ⚠️ WARN / ❌ FAIL。
 
-检查项（对应 SKILL.md Core Rules + references/meta_methodology.md）：
+检查项（对应 SKILL.md §Guards + references/dispatch_cheatsheet.md §A + references/meta_methodology.md）：
   [ADATA] 数据层完整性
-    A1  raw counts 保留 (layers['counts'])              Core Rule 2 / meta ②
+    A1  raw counts 保留 (layers['counts'])              cheatsheet A3 / meta ②
   [DE]   差异表达严谨性
     D1  报告 Padj 而非裸 P                              统计严谨
     D2  阈值 Padj<0.05 & |Log2FC|>1.0                   统计严谨
     D3  未对 batch-corrected embedding 跑 DE            meta ② 🚨
-    D4  单细胞 DE 是否 pseudobulk（启发式）             Core Rule 2
+    D4  单细胞 DE 是否 pseudobulk（启发式）             cheatsheet A2
   [DECONV] 空间去卷积
     V1  输出含质量评估列                                 meta ①
   [VELOCITY] RNA velocity
     E1  spliced/unspliced layers 存在                   前置条件
   [SLIDES] 演示文稿
-    S1  关键数值图保留 N / 统计检验标注                  Core Rule 1
+    S1  关键数值图保留 N / 统计检验标注                  cheatsheet A1
   [LANG]  措辞
-    L1  无未授权因果词 (regulates/causes/induces)       Core Rule 1 🚨
-    L2  CCC 分析的因果词纪律（启发式）                   Core Rule 1
+    L1  无未授权因果词 (regulates/causes/induces)       cheatsheet A1/A8 🚨
+    L2  CCC 分析的因果词纪律（启发式）                   cheatsheet A8
   [COMP]  组成型数据
     C1  细胞比例分析勿用卡方/Fisher（启发式）            meta ③
-  [FACT] 虚构检测（Core Rule 1：基于事实，不猜测不虚构）
-    F1  无虚构信号（example/demo/test 占位、编造的 accession）   Core Rule 1 🚨
+  [FACT] 虚构检测（cheatsheet A1：基于事实，不猜测不虚构）
+    F1  无虚构信号（example/demo/test 占位、编造的 accession）   cheatsheet A1/A8 🚨
 
 注：D4 / L2 / C1 均为启发式 WARN，需人工判断（如 method='wilcoxon' 的画图调用
 可能触发 D4；C1 的 'composition' 子串较宽）。FAIL 仍是确定性错误。
@@ -187,19 +187,51 @@ def check_velocity(adata_or_path, report):
     check_adata(adata_or_path, report)  # 复用 E1
 
 
+def _pptx_text(path):
+    """Visible text + speaker notes of a .pptx (python-pptx); '' if it cannot be read.
+
+    The slides check used to read the file as HTML, so a .pptx (a zip archive) never
+    contained any recognisable statistics and always produced a false S1 warning.
+    """
+    try:
+        from pptx import Presentation
+    except Exception:
+        return ""
+    out = []
+    try:
+        for slide in Presentation(str(path)).slides:
+            for shp in slide.shapes:
+                if shp.has_text_frame:
+                    out.append(shp.text_frame.text)
+            if slide.has_notes_slide:
+                out.append(slide.notes_slide.notes_text_frame.text)
+    except Exception:
+        pass
+    return "\n".join(out)
+
+
 def check_slides(html_or_dir, report):
-    """检查演示文稿 HTML 保留统计标注。"""
+    """检查演示文稿（.pptx，或导出的 HTML）保留统计标注。"""
     p = Path(html_or_dir)
-    files = [p] if p.is_file() else list(p.rglob("*.html"))
+    if p.is_file():
+        files = [p]
+    else:
+        files = sorted(p.rglob("*.pptx")) + sorted(p.rglob("*.html"))
     if not files:
-        report.add("SLIDES", "WARN", f"未找到 HTML: {html_or_dir}")
+        report.add("SLIDES", "WARN", f"未找到 .pptx / HTML: {html_or_dir}")
         return
     text = ""
     for f in files:
-        try:
-            text += f.read_text(encoding="utf-8", errors="ignore")
-        except Exception:
-            pass
+        if f.suffix.lower() == ".pptx":
+            text += _pptx_text(f) + "\n"
+        else:
+            try:
+                text += f.read_text(encoding="utf-8", errors="ignore")
+            except Exception:
+                pass
+    if not text.strip():
+        report.add("S1", "WARN", "未能从文件中提取到文本（.pptx 需要 python-pptx）——请人工核对统计标注")
+        return
     # S1: 关键统计标注（N / Padj / ※）
     has_n = bool(re.search(r"\bN\s*[=:>]\s*\d|n\s*=\s*\d|样本?[数大]\d", text))
     has_stat = bool(re.search(r"[Pp]\s*[=<]\s*0\.|Padj|p-value|统计学|significant", text, re.I))
@@ -292,9 +324,18 @@ def check_code_for_corrected_de(code_text, report):
     hits_corr = [r for r in corrected_reps if r in code_text]
     hits_de = [d for d in de_signals if d in code_text]
     if hits_corr and hits_de:
-        report.add("D3", "FAIL",
-                   f"代码同时出现批次校正 embedding ({hits_corr}) 与 DE ({hits_de})——"
-                   "🚨 批次校正后数据禁用于 DE，原则 6 违反。改用 raw counts + pseudobulk")
+        # In a Milo differential-abundance run the corrected embedding only builds the
+        # kNN graph; the DE words come from the neighbourhood-count test, not from DE on
+        # the embedding. Gene-level DE calls (rank_genes_groups / RunDEtest) keep failing.
+        milo_only = (re.search(r"\bmilo\b|count_nhoods|da_nhoods|miloR|RunMilo|make_nhoods", code_text, re.I)
+                     and not re.search(r"rank_genes_groups|RunDEtest", code_text))
+        if milo_only:
+            report.add("D3", "PASS", f"批次校正 embedding ({hits_corr}) 仅用于 Milo 邻域图，"
+                                     f"DE 词 ({hits_de}) 来自邻域计数检验（合规）")
+        else:
+            report.add("D3", "FAIL",
+                       f"代码同时出现批次校正 embedding ({hits_corr}) 与 DE ({hits_de})——"
+                       "🚨 批次校正后数据禁用于 DE，原则 6 违反。改用 raw counts + pseudobulk")
     elif hits_corr:
         report.add("D3", "PASS", f"检测到批次校正 ({hits_corr})，无 DE 调用（合规）")
 

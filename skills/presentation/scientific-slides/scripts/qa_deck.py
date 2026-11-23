@@ -44,6 +44,7 @@ def emu_to_inch(emu): return emu / 914400
 
 def check(pptx_path):
     prs = Presentation(str(pptx_path))
+    slide_w, slide_h = prs.slide_width, prs.slide_height  # portrait-safe
     r = Report()
     has_any_issue = False
     for i, slide in enumerate(prs.slides, 1):
@@ -53,7 +54,7 @@ def check(pptx_path):
                 l,t,w,h = shape.left, shape.top, shape.width, shape.height
                 if l is None: continue
                 right = l+w; bottom = t+h
-                if l < -MARGIN or t < -MARGIN or right > SLIDE_W+MARGIN or bottom > SLIDE_H+MARGIN:
+                if l < -MARGIN or t < -MARGIN or right > slide_w+MARGIN or bottom > slide_h+MARGIN:
                     r.add(i,"GEO","FAIL", f"shape 超出 slide 边界: left={emu_to_inch(l):.1f} top={emu_to_inch(t):.1f} right={emu_to_inch(right):.1f} bottom={emu_to_inch(bottom):.1f} in")
                     has_any_issue = True
             except: pass

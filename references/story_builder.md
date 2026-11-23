@@ -424,9 +424,7 @@ manuscript-writing: 写作时读本文 → Results 段落顺序 = Step 5 叙事�
 - **Main message**：促瘤（SPP1+巨噬）与抗瘤（趋化因子焦点+克隆扩增 T 细胞）两类空间 niche 的平衡塑造 CRC 进展
 - **Figure 结构**：Fig1 多平台设计 → Fig3 deconvolution → Fig4 肿瘤边缘 50μm 带 → Fig5 双巨噬 niche → Fig6 T 细胞重定位 → Fig7 Xenium+TCR 正交验证
 - **空间增强点**：正反派 niche 对仗叙事 + 定制探针把 TCR 克隆钉进空间坐标
-                    （写作：文字组织）
-```
-
+                    
 ---
 
 ## 7. 叙事构建的实战教训（从真实迭代中提炼）

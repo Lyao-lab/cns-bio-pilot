@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""nb_log — CLI 执行体的 ipynb 代码台账工具（Core Rule 9 / dispatch_cheatsheet A10）.
+"""nb_log — CLI 执行体的 ipynb 代码台账工具（dispatch_cheatsheet A10）.
 
 无 Jupyter 内核时，分析/绘图代码以临时脚本执行；每步成功后用本工具把
 「实际执行的代码 + stdout 捕获 + 关键图」追加为任务 notebook 的 cell，
@@ -79,7 +79,7 @@ def as_lines(text: str):
 
 def mk_cell(cell_type: str, source: str, outputs=None):
     cell = {
-        "cell": cell_type,
+        "cell_type": cell_type,
         "id": uuid.uuid4().hex[:8],
         "metadata": {},
         "source": as_lines(source),
@@ -110,7 +110,7 @@ def image_output(png_path: str):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(
-        description="把 CLI 执行的代码/输出/图追加进任务 ipynb（Core Rule 9 代码台账）")
+        description="把 CLI 执行的代码/输出/图追加进任务 ipynb（cheatsheet A10 代码台账）")
     ap.add_argument("notebook", help="任务 notebook 路径（不存在则自动创建）")
     ap.add_argument("-t", "--title", help="先追加一个 markdown 标题 cell（原样写入，可含 markdown 格式）")
     ap.add_argument("-c", "--code", help="实际执行的脚本路径（'-' = stdin）")

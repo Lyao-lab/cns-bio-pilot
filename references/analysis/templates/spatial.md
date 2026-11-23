@@ -182,6 +182,7 @@ ov.external.commot.tl.spatial_communication(
 # ② standalone：pip install commot → ct.tl.commot(...)
 # 或 LIANA+ spatial mode：ov.single.run_liana(adata, ...) with spatial coords
 # ⚠️ ov.space.COMMOT 顶层无公开方法（只有 _commot 私有 + helper）
+# 规模：OT 求解在数十万 bin 上内存会爆（48 万 bin 估计 1.7 TB，30 分钟跑不完）——先裁剪/下采样再跑（实战：子集 4 分 53 秒）
 ```
 
 ### 其他空间分析工具

@@ -40,7 +40,9 @@ def build_prompt(template: str, utterance: str) -> str:
 
 def score(case: dict, output: str, suite: str) -> bool:
     out = (output or "").strip()
-    expected = case["expected"]
+    # "ref:" is a row-type marker in the Quick Route table, not part of the target path;
+    # cases were written both with and without it, so compare on the path alone
+    expected = case["expected"].removeprefix("ref:")
     if expected == "NONE":
         # route 套件没有干扰技能，NONE 必须字面输出；
         # trigger 套件有干扰技能在场，只要没选 cns-bio-pilot（选了别的正确技能也算对）即通过

@@ -1,40 +1,98 @@
 # compat.yaml — SINGLE SOURCE OF TRUTH for package version compatibility
 #
-# All skill docs reference THIS file for version info (not hardcoded version
-# strings). When a package upgrades, update verified_against here, then run:
-#   python scripts/api_check.py --diff
-# to see exactly what changed and which files need updating.
+# Skill docs reference THIS file for version info (no hardcoded version strings).
+# After any upgrade:  python scripts/api_check.py --diff   (omicverse / pertpy)
+#                     Rscript scripts/scop_api_check.R    (scop, incl. argument names)
 #
-# Rules:
-#   - verified_against: the version that was last fully verified via api_check
-#   - compatible_range: expected safe range (minor bumps usually OK, major may break)
-#   - breaking_changes: known breaking changes between versions (added after each upgrade)
-#   - last_verified: date of last api_check run against this version
+# Fields:
+#   verified_against: version in the local env that the skill's code was last checked against
+#   latest_upstream:  newest release upstream at last audit (skill targets this where noted)
+#   compatible_range: expected safe range
+#   breaking_changes: known breaking changes (added after each audit)
+#
+# Audit 2026-11-23. Two-version situation to keep in mind:
+#   omicverse  local 2.3.1  | upstream 2.4.3   -> docs describe both; 2.4 notes flagged [2.4+]
+#   scop       local 0.8.9  | upstream 0.9.2 + dev main -> docs target the LATEST API and keep a
+#                                                          0.8.9 migration table; upgrading the
+#                                                          local scop_env needs user approval
 
 omicverse:
   verified_against: "2.3.1"
-  compatible_range: ">=2.2.0, <2.4"
-  last_verified: "2026-07-31"
+  latest_upstream: "2.4.3"
+  upstream_repo: "https://github.com/omicverse/omicverse"   # moved from Starlitnightly/omicverse
+  compatible_range: ">=2.2.0, <2.5"
+  last_verified: "2026-11-23"
   breaking_changes:
     "2.2.3 -> 2.2.4": "none (patch); GASTON newly wrapped; synbio/Agent modules added"
-    "2.2.4 -> 2.3.1": "none breaking for skill APIs; new modules ov.agent/ov.airr (out of skill scope); 8280 new exports (agent+airr)"
+    "2.2.4 -> 2.3.1": "none breaking for skill APIs; new modules ov.agent/ov.airr; new ov.space arrangement layer (nb/niche/geom), Stereo-seq reader, ov.pl table-first stats plots"
+    "2.3.x -> 2.4.0": "[2.4+] multithreaded C++ backend is DEFAULT (backend='cpp' / ov.settings.backend) on qc, normalize_total, highly_variable_genes, preprocess, scale, pca, neighbors, umap, leiden, cosg, find_markers; backend='python' keeps the previous code. Leiden default is brisc-style C++ (flavor='leidenalg_exact' = exact leidenalg port). In GPU mode neighbors(method=) is no longer passed as the kNN algorithm. New unified run_ccc (7 methods) and run_cellchat (PyTorch). ov.read(path, storage='disk') returns disk-backed AnnDataOOM accepted by every registered function; ov.utils.to_memory() converts back."
+    "2.4.0 -> 2.4.3": "[2.4+] scanpy is OPTIONAL: pip install omicverse no longer installs it (use omicverse[scanpy] or omicverse[full]); ov.pp gained scanpy-equivalent natives (calculate_qc_metrics, score_genes, diffmap, dpt, draw_graph, dendrogram, subsample, regress, louvain, score_genes_cell_cycle; identical to scanpy 1.11.5 on their test data). ov.pp.umap epochs 500/200 like umap-learn (CPU default was 10/20); ov.pp.leiden(flavor='igraph') matches scanpy for the same seed."
+  local_note: "sc env has omicverse 2.3.1 + scanpy 1.11.5 installed side by side (scanpy-optional change does not affect it). In 2.3.1 ov.read has no storage= argument (backend= only) and ov.settings.backend does not exist."
 
 pertpy:
   verified_against: "1.0.3"
+  latest_upstream: "not re-audited 2026-11-23"
   compatible_range: ">=1.0, <2.0"
-  last_verified: "2026-07-26"
+  last_verified: "2026-11-23"
   breaking_changes:
     "0.7 -> 1.0": "PseudobulkDE->PseudobulkSpace; PerturbationSignature->Mixscape.perturbation_signature; perturbation_embedding/cluster_perturbations removed (use CentroidSpace); pt.pl.* emptied"
+  local_note: "Milo (1.0.3, verified by signature): Milo.count_nhoods(data, sample_col=, feature_key='rna'); Milo.da_nhoods(mdata, design=, model_contrasts=, subset_samples=, solver={'edger','pydeseq2'}) takes a MuData. No test_nhoods function; nhood_size is not in var."
+
+decoupler:
+  verified_against: "2.2.0"
+  latest_upstream: "not re-audited 2026-11-23"
+  compatible_range: ">=2.0, <3.0"
+  last_verified: "2026-11-23"
+  local_note: "installed in the st env (not sc). 2.x layout verified by dir(): methods in dc.mt.* (ulm, mlm, ora, gsea, aucell, gsva, consensus, viper, udt, mdt, waggr, zscore, decouple); resources in dc.op.* (dorothea, collectri, progeny, hallmark, resource, translate); dc.pp.pseudobulk(sample_col=, groups_col=, layer=, mode='sum'), dc.pp.read_gmt. Other namespaces: bm (benchmark), ds (datasets), pl, tl (rankby_*)."
+  breaking_changes:
+    "1.x -> 2.x": "dc.run_ulm / dc.run_ora / dc.get_collectri / dc.get_dorothea / dc.get_resource / dc.get_ora_df DO NOT EXIST in 2.x. Use dc.mt.<method>(data, net, ...) with net = dc.op.dorothea(levels=[...]) or dc.op.resource(name, organism=, license=)."
 
 scop:
-  verified_against: "0.8.9"
-  compatible_range: ">=0.8.9, <0.9"
-  last_verified: "2026-07-26"
+  verified_against: "0.8.9"            # local scop_env (conda; R 4.5.3, Seurat 5.5.1, SeuratObject 5.4.0)
+  latest_upstream: "0.9.2"             # DESCRIPTION Version 2026-10-28; dev main goes beyond (no git tags)
+  upstream_repo: "https://github.com/mengxu98/scop"
+  compatible_range: ">=0.8.9, <1.0"
+  last_verified: "2026-11-23"
+  upstream_snapshot: "main @ b889fd7c (2026-11-21): 378 exports, 146 Run* verbs. Local 0.8.9: 314 exports, 133 Run*."
   breaking_changes:
-    "0.8.0 -> 0.8.9": "+94 Run* verbs (SCENIC/Milo/RCTD/BANKSY/SecAct/etc now wrapped); RunDimReduction->RunDimsReduction+RunDimsEstimate; CellChatPlot->SpatialCellChatPlot"
+    "0.8.0 -> 0.8.9": "+94 Run* verbs (SCENIC/Milo/RCTD/BANKSY/SecAct/etc wrapped); RunDimReduction->RunDimsReduction+RunDimsEstimate; CellChatPlot->SpatialCellChatPlot"
+    "0.8.9 -> 0.9.0": "standard_scop() -> RunStandardWorkflow(); integration_scop() -> RunIntegration() (integration_methods= plural, multi-method); db_scDblFinder/db_scds/db_Scrublet/db_DoubletDetection -> RunscDblFinder/Runscds/RunScrublet/RunDoubletDetection. Old names warn and are removed in 1.0.0. Spatial: explicit image= for multi-image objects; distance-sensitive functions default to raw acquisition coordinates."
+    "0.9.0 -> 0.9.1": "+RunCOMMOT, +RunSpaTalk, +RunIntegrationBenchmark (LISIPlot removed); RunBenchmark -> RunSpatialBenchmark; ListLIANAResources -> ListCCCDB; +PrepareCCCDB. Removed wrappers: RunSpatialQM, RunSemla*, BASS/SpatialMNN branches of RunSpatialIntegration, SPATA2 R backend (srt_to_spata2/spata2_to_srt). CaSpER branch of RunCNV removed (segfaults on R>=4.5). CellRank Schur defaults to dependency-free 'brandts'."
+    "0.9.1 -> 0.9.2": "EVERY exported function takes the data object as object= (srt= is a deprecated alias that warns; removed in 1.0.0; RunVECTOR/VECTORPlot/RuntAge/tAgePlot/RunscTenifoldNet/PrepareSCExplorer take object= only). Removed: RunSpatialDWLS, SpatialEcoTyperCompositionPlot, SpatialEcoTyperSpatialPlot, and the legacy spatial registry (SpatialBackendStatus, ListSpatialMethods, SpatialResultInfo; GetSpatialResult is still exported on main) - results now live in srt@tools with dedicated accessors/plots. RunDEtest sample-level methods add min.cells.sample=10. RunStandardWorkflow(workflow='spatial') adds BANKSY/SmoothClust. ReadSpatialData() delegates Visium/Visium HD/Xenium loading to Seurat. Spatial coordinate contract v3 (results computed under v2 must be rerun). Thread arguments standardized to cores=. Native Seurat SCTransform() replaces scop's SCT methods. SpatialDeconvolutionPlot() is the plot name (DeconvolutionPlot also exists)."
+    "0.9.2 -> dev main": "Seurat 6 spatial inputs (2026-11-13): ReadSpatialData(technology='atera') and Visium HD bins mixed with segmented cells; disk-backed normalize/HVF/scale/PCA use Seurat's implementation. +RunCellOracle/CellOraclePlot (official CellOracle 0.20.0, isolated conda env), +ATAC/multiome suite (ReadATACData, ReadMultiomeData, RunChromVAR, RunATACCoaccessibility, RunATACFootprint, RunATACRegionMatrix, RunGeneActivity, RunGenomeTiles, CallATACPeaks...), +CellStatePlot, +CellTreePlot, +standalone Prepare<DB>() family. Breaking: allow_approximate removed from RunCellRank/RunPalantir/RunSCENICPlus; CellRankPlot loses trends/clusters/enrichment/database (use DynamicHeatmap/DynamicPlot/EnrichmentPlot); RunscTenifoldKnk loses backend and renames qc_min_cells -> qc_min_pct; Giotto wrappers and ListScopDatasets/LoadScopDataset removed. Milo/scCODA/Propeller require a biological sample.by (pseudo-samples are descriptive)."
+  since_09:   # exported upstream but NOT in local 0.8.9; scop_api_check.R skips these with WARN until the env is upgraded
+    run: [RunATACCoaccessibility, RunATACFootprint, RunATACRegionMatrix, RunCHOIR, RunCOMMOT, RunCell2fate, RunCellOracle,
+          RunCellRankEnrichment, RunCellRankTrends, RunChromVAR, RunDoubletDetection, RunGeneActivity, RunGenomeTiles, RunIREA,
+          RunIntegration, RunIntegrationBenchmark, RunLinkPeaks, RunMotifEnrichment, RunScrublet, RunSpaTalk, RunSpatialBenchmark,
+          RunSpatialDM, RunStandardWorkflow, RunscDblFinder, Runscds]
+    other: [ATACDepthCorPlot, ATACFootprintPlot, ATACFragmentPlot, ATACMotifPlot, ATACRegionHeatmap, ATACRegionPlot, ATACTSSPlot,
+            AddATACMotifs, AnnotateATACPeaks, CallATACPeaks, CellOraclePlot, CellRankPlot, CellScoringPlot, CellStatePlot,
+            CellTreePlot, CheckATACData, CombineATACPeaks, COMMOTPlot, EnrichmentMirrorPlot, ExportATACResults,
+            FilterATACPeaks, IREAPlot, IntegrationBenchmarkPlot, ListCCCDB, PrepareCCCDB, ReadATACData, ReadMultiomeData,
+            ReadSpatialData, RecountATAC, SCENICPlusPlot, SetSpatialImageAxes, SpaTalkPlot, SpatialBenchmarkPlot,
+            SpatialDeconvolutionPlot, SpatialDMPlot, SpatialNeighborhoodProfile, theme_scop, theme_spatial]
+  removed_upstream:  # present in local 0.8.9, gone upstream; docs must not present them as current API
+    run: [RunGiottoCellProximity, RunGiottoCluster, RunGiottoSpatialGenes, RunGiottoSpatialModules, RunGiottoWorkflow,
+          RunSemlaLocalG, RunSemlaRadialDistance, RunSemlaRegionNeighbors, RunSemlaSpatialNetwork, RunSpatialDWLS,
+          RunSpatialQM, RunscPaGWAS]
+    other: [AddGiottoToSeurat, BenchmarkPlot, GiottoCellProximity, GiottoCluster, GiottoHMRF, GiottoPlot, GiottoPreprocess,
+            GiottoReduce, GiottoSpatialGenes, GiottoSpatialModules, GiottoSpatialNetwork, LISIPlot, ListScopDatasets,
+            ListSpatialMethods, LoadScopDataset, RunBenchmark, SCTransform, SeuratToScopGiotto, SpatialBackendStatus,
+            SpatialEcoTyperCompositionPlot, SpatialEcoTyperSpatialPlot, SpatialResultInfo, spata2_to_srt, srt_to_spata2]
+
+seurat:
+  verified_against: "5.5.1"            # CRAN stable, local scop_env
+  latest_upstream: "6.0.0"             # GitHub release 2026-11-09; CRAN still shows 5.5.1 (2026-06-26)
+  compatible_range: ">=5.0.2, <7.0"
+  last_verified: "2026-11-23"
+  breaking_changes:
+    "5.5.1 -> 5.6.0": "performance release: setThreads()/getThreads(); threaded log-normalization, VST, scaling, PCA, Annoy, clustering; CCAIntegration gains svd.method; AddModuleScore no longer densifies on-disk BPCells layers"
+    "5.6.0 -> 6.0.0": "additions: scSLIDE sample-level analysis (PrepareSampleObject, SketchDataByGroup, QuickCorTest, RunPLS, FindmmNN/FindsmNN, GenerateSampleObject, NormalizeChiSquared), RunDiffusionMap, TrajDETest, PlotAnnotatedHeatmap; ReadAtera/LoadAtera for 10x Atera spatial data; gene/region selection in ReadXenium/LoadXenium. Fixes: LeverageScore/SketchData on BPCells; ImageDimPlot/ImageFeaturePlot default orientation is now x horizontal, y downward (stored coordinates unchanged). Soft deprecation: flip.xy in LoadXenium. No removal of v5 API reported in the release notes."
+  note: "scop dev main added Seurat 6 spatial input support on 2026-11-13 (tests/testthat/test-spatial-seurat6.R). CRAN Seurat is still 5.5.1, so a Seurat 6 install comes from the satijalab r-universe."
 
 squidpy:
   verified_against: "1.8.2"
+  latest_upstream: "not re-audited 2026-11-23"
   compatible_range: ">=1.2, <2.0"
   last_verified: "2026-09-21"
   breaking_changes:
@@ -42,41 +100,31 @@ squidpy:
 
 scvelo:
   verified_against: "0.3.4"
+  latest_upstream: "not re-audited 2026-11-23"
   compatible_range: ">=0.3, <0.4"
   last_verified: "2026-09-21"
-  note: "装在 regvelo env（不在 sc——SKILL.md 环境表已更正）；ov.single.Velo 的 method='scvelo' 需在该 env 跑"
+  note: "装在 regvelo env（不在 sc）；ov.single.Velo 的 method='scvelo' 需在该 env 跑。fetal_heart 日志：0.3.4 与 numpy 2.4 有兼容问题；palette 传 dict 报 'dict has no dtype'（传 list，按 categories 顺序）；streamplot 导 PDF 遇 NaN 顶点报 'Can only output finite numbers'（先 set_rasterized(True) 或清 NaN）。"
   breaking_changes: {}
-
-decoupler:
-  verified_against: "2.2.0"
-  compatible_range: ">=1.5, <3.0"
-  last_verified: "2026-09-21"
-  note: "装在 st env（不在 sc）；上游 API 2.x 已转 decoupler-py 新包名"
-  breaking_changes: {}
-
-tangram-sc:
-  verified_against: "1.0.4"
-  compatible_range: ">=1.0, <1.1"
-  last_verified: "2026-09-21"
-  note: "装在 sc env（2026-09-21 授权安装，--dry-run 确认零依赖连坐）；skill 主路径走 ov.space.Tangram/Deconvolution 封装；1.0.x 顶层 API 精简（map_cells_to_space/pp_adatas 在，project_adatas/deconvolve 挪入子模块）——直接调 tg.* 的代码注意"
-  breaking_changes:
-    "0.4.x -> 1.0.x": "顶层命名空间精简；project_adatas/deconvolve 移入子模块；map_cells_to_space 主流程不变" 
 
 scanpy:
   verified_against: "1.11.5"
+  latest_upstream: "not re-audited 2026-11-23"
   compatible_range: ">=1.10, <2.0"
   last_verified: "2026-07-26"
   breaking_changes: {}
 
 anndata:
-  verified_against: "0.11.4"
+  verified_against: "0.11.4"           # sc env; st env has 0.12.19
+  latest_upstream: "not re-audited 2026-11-23"
   compatible_range: ">=0.10, <0.13"
   last_verified: "2026-07-26"
   breaking_changes:
     "0.12 -> 0.11": "omicverse 2.2.4 pins anndata 0.11.4 (downgrade from 0.12.19); read_loom deprecated path"
+  note: "fetal_heart 日志：cellrank 2.0.7 的 Lineage 对象会让 anndata 0.12 的 write_h5ad 失败（落盘前剔除或转成数组）。"
 
 spatialdata:
   verified_against: "0.7.3"
+  latest_upstream: "not re-audited 2026-11-23"
   compatible_range: ">=0.7, <1.0"
   last_verified: "2026-07-26"
   breaking_changes:
@@ -84,8 +132,23 @@ spatialdata:
 
 arc-state:
   verified_against: "0.11.1"
+  latest_upstream: "not re-audited 2026-11-23"
   compatible_range: ">=0.11, <0.12"
   last_verified: "2026-09-02"
   note: "独立 CLI（uv tool install arc-state），PyTorch torch>=2.7，Python 3.11-3.12，不装进 sc env。verified_against = 对 PyPI 最新版 + 官方 README 文档核对（CLI 工具不跑 ov/pt api_check）；flags 以 state --help 实测为准。权重非商业 license，用必引 State (Cell 2026)"
   breaking_changes: {}
+
+# ---- project-verified versions (from fetal_heart analysis logs, 2026-08..11; NOT re-checked by api_check) ----
+project_verified:
+  pyscenic: "0.12.1 (AUCell accepts Regulon objects with gene2weight; 1.0 weights = unweighted target set)"
+  cell2location: "0.1.5 (sc env; coexists with omicverse >=2.2)"
+  tangram-sc: "1.0.4 (top-level API slimmed: map_cells_to_space/pp_adatas kept; project_adatas/deconvolve moved into submodules)"
+  liana: "1.10.0 (sc) / 1.8.1 (st); needs use_raw=False when adata.raw is not set"
+  celloracle: "0.20.0 (own env) - always run the randomized/control KO alongside the real KO"
+  cellrank: "2.0.7 - no compute_absorption_probabilities; GPCCA Schur is O(n^3) on large k, CFLARE is seconds"
+  moscot: "0.5.0/0.5.1 - time_key moved into prepare()"
+  nichenetr: "2.2.1.1 (R)"
+  hdwgcna: "0.4.12 (R, Seurat container)"
+  commot: "OT solver on ~480k bins estimated 1.7 TB and did not finish in 30 min - crop/downsample first (a subset took 4 min 53 s)"
+  miloR: "2.6.0 (R, called directly on a SingleCellExperiment with reducedDim; k-distance weighting can run >30 min, graph-overlap weighting gives the same logFC/P)"
 adjusttext: 1.4.0   # optional: plot_volcano 基因标注联合斥力（缺失时回退 layout_labels 求解器）

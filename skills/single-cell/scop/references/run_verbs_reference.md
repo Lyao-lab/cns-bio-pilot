@@ -1,395 +1,143 @@
-# scop API Reference (verified against scop 0.8.9)
+# scop API Reference（按上游 pkgdown 索引重建）
 
-> **All Run\* verbs + helpers below verified via `getNamespaceExports("scop")` on scop 0.8.9** (314 total exports; 133 Run\* verbs). Re-verify after any scop upgrade by running `scripts/scop_api_check.R` (repo root).
->
-> **Major change 0.8.0 → 0.8.9** (2026-07-26 upgrade): scop grew from 40 → 133 Run\* verbs. Almost every capability previously listed in the "Capability gaps" table (SCENIC+/Milo/RCTD/BANKSY/SecAct/EcoTyper/Giotto/SmoothClust/scCODA/CARD/SPOTlight/CytoSPACE/CNV/GSVA/Dorothea/Augur/scTenifoldKnk/…) is **now wrapped**. The gaps table below is correspondingly much shorter.
+> **快照**：mengxu98/scop `main` @ b889fd7c（2026-11-21；DESCRIPTION 版本 0.9.2 之后的 dev）。共 **370 个函数 / 146 个 Run\***，按官方 reference 索引的 17 个类别排列。
+> **标记**：`†` = 本机 scop_env（0.8.9）里还没有的函数，共 101 个——升级前调用会报 `could not find function`。
+> **怎么用**：先在 SKILL.md 看标准流程与迁移表；需要某个领域的函数时在这里找名字，然后 `?scop::函数名` 看真实形参。每个 `RunX` 包的是一个原生函数，**不要凭记忆写参数名**。
+> 核对命令：`Rscript scripts/scop_api_check.R`（函数存在性 + 文档中调用的形参名）。版本事实以 `compat.yaml` 为准。
 
-All verbs operate on a Seurat object `srt` (or SpatialExperiment for some spatial verbs — check `?scop::RunX`). **Always check `?scop::RunX` for the real signature** — each Run\* wraps a native R/Python function whose parameter names may differ from what you expect.
+## QC 与预处理（13）
 
-> Companion to `SKILL.md`. SKILL keeps `standard_scop()` (one-call pipeline), Python interop, decision tables, and pitfalls; this file enumerates the verified scop API.
+**Run\***：`RunCellQC RunDoubletCalling RunDoubletDetection† RunscDblFinder† Runscds† RunScrublet† RunDecontX RunCellCycle`
 
-## QC & Preprocessing
+**其它**：`NormalizeData FindVariableFeatures ScaleData CellCycleScoring† CycGenePrefetch`
 
-```r
-srt <- RunCellQC(srt, batch = "orig.ident",
-                 nFeature_min = 300, mt_max = 20,
-                 doublet_method = "Scrublet")   # "Scrublet" | "DoubletDetection" | "scDblFinder" | "scds"
-srt <- RunDoubletCalling(srt, method = "Scrublet")
-srt <- RunDecontX(srt, ...)                      # ambient RNA / contamination deconvolution (NEW in 0.8.9)
-srt <- RecoverCounts(srt)                        # restore raw counts after transformations
-# Spatial QC (for SpatialExperiment / spot data):
-srt <- RunSpatialQM(srt, ...)
-srt <- RunSpotQC(srt, ...)
-srt <- RunSpotSweeper(srt, ...)
-# ATAC QC:
-srt <- RunATACQC(srt, ...)
-```
+## 降维与聚类（30）
 
-> Cell cycle scoring now wrapped: `RunCellCycle(srt, method="Seurat"|"cyclone"|"tricycle")` (NEW — see Annotation section).
+**Run\***：`RunDimsEstimate RunDimsReduction RunPCA RunCCA RunGLMPCA RunMDS RunNMF RunUMAP RunUMAP2 RunDM RunFR RunPaCMAP RunTriMap RunPHATE RunLargeVis RunCHOIR† RunRareQ`
 
-## Dimensionality Reduction
+**其它**：`DimsEstimatePlot NMFHeatmap FindNeighbors FindClusters† ClusterTreePlot CellStatePlot† CellDimPlot CellDimPlot3D CellDensityPlot FeatureDimPlot FeatureDimPlot3D ProjectionPlot TACSPlot`
 
-```r
-srt <- RunDimsEstimate(srt, ...)          # elbow/JackStraw-style dims estimation (NEW, replaces manual)
-srt <- RunDimsReduction(srt, ...)         # unified DR dispatcher (was RunDimReduction in 0.8.0 — RENAMED)
-srt <- RunPCA(srt, npcs = 50)
-srt <- RunUMAP(srt, dims = 1:30)
-srt <- RunUMAP2(srt, dims = 1:30)         # scop's umap2 variant
-srt <- RunMDS(srt, dims = 1:30)
-srt <- RunNMF(srt); srt <- RunGLMPCA(srt)
-srt <- RunDM(srt); srt <- RunPHATE(srt); srt <- RunPaCMAP(srt)
-srt <- RunTriMap(srt); srt <- RunLargeVis(srt)
-srt <- RunPCAMap(srt)
-```
+## 批次整合与参照映射（36）
 
-> **API change**: 0.8.0's `RunDimReduction` was split into `RunDimsEstimate` (how many PCs) + `RunDimsReduction` (compute embeddings). Update old scripts.
+**Run\***：`RunIntegration† RunHarmony2 RunReferenceMapping RunLabelTransfer RunSeuratMap RunSymphonyMap RunPCAMap RunCSSMap RunKNNMap RunCoEmbedding RunIntegrationBenchmark† RunLISI`
 
-## Clustering & Neighbors
+**其它**：`SelectIntegrationFeatures† Uncorrected_integrate Seurat_integrate CCA_integrate RPCA_integrate MNN_integrate fastMNN_integrate fastMNN5_integrate Scanorama_integrate Harmony_integrate Harmony5_integrate LIGER_integrate scVI_integrate scVI5_integrate Coralysis_integrate BBKNN_integrate Conos_integrate CSS_integrate ComBat_integrate WNN_integrate FindMultiModalNeighbors† GLUE_integrate MultiMAP_integrate IntegrationBenchmarkPlot†`
 
-```r
-FindNeighbors(srt, dims = 1:30)            # Seurat-native
-srt <- RunFR(srt, resolution = 0.6)        # scop's FindClusters wrapper
-srt <- RunSpatialNeighborhood(srt, ...)    # spatial neighbor graph (NEW)
-srt <- RunGiottoCluster(srt, ...)          # Giotto-style clustering (NEW)
-srt <- RunSemlaRegionNeighbors(srt, ...)   # semla region neighbors (NEW)
-srt <- RenameClusters(srt, new.names = c("T cell","B cell"))
-srt <- RenameFeatures(srt, ...)
-srt <- srt_reorder(srt, ...); srt <- srt_append(srt, ...)
-```
+## 细胞类型注释（11）
 
-## Batch Integration
+**Run\***：`RunCellTypist RunSingleR RunSciBet RunScmap RunKNNPredict RunscMalignantFinder RunscMalignantRegion RunscMalignantStates`
 
-```r
-# Unified entry — recommended:
-integrated <- integration_scop(object_list, method = "Harmony",
-                               batch = "orig.ident", reference = NULL, dims = 1:30)
-# Direct per-method verbs (verified exports):
-i <- Harmony_integrate(srt, batch = "orig.ident")
-i <- fastMNN_integrate(obj_list);  i <- MNN_integrate(obj_list)
-i <- LIGER_integrate(obj_list);    i <- Conos_integrate(obj_list)
-i <- Scanorama_integrate(obj_list); i <- BBKNN_integrate(srt)
-i <- scVI_integrate(obj_list);     i <- CSS_integrate(obj_list)
-i <- Seurat_integrate(obj_list);   i <- ComBat_integrate(srt)
-i <- Uncorrected_integrate(obj_list)   # control
-# NEW in 0.8.9 — multi-modal / advanced integrations:
-i <- CCA_integrate(obj_list)       # Seurat CCA integration
-i <- WNN_integrate(srt)            # Weighted Nearest Neighbor (multi-modal)
-i <- RPCA_integrate(obj_list)      # reciprocal PCA
-i <- Harmony5_integrate(obj_list)  # harmony v5
-i <- scVI5_integrate(obj_list)     # scvi v5
-i <- fastMNN5_integrate(obj_list)  # fastMNN v5
-i <- MultiMAP_integrate(obj_list)  # MultiMAP
-i <- Coralysis_integrate(obj_list) # Coralysis
-i <- GLUE_integrate(obj_list)      # GLUE (multi-omics, deep learning)
-# Direct harmony call also available:
-srt <- RunHarmony2(srt, batch = "orig.ident")   # NOTE: RunHarmony2, NOT RunHarmony
-srt <- RunCCA(srt, ...)                          # direct CCA
-```
+**其它**：`CellTreePlot† CellTypistModels TrainCellTypist`
 
-> **Integration-method ranking (2024-2026 benchmarks)**: **Harmony / scVI / scANVI** are SOTA defaults. BBKNN only for ultra-fast >500k-cell alignment. fastMNN acceptable but no longer first-choice. **ComBat is for bulk only.** WNN for multi-modal (RNA+ATAC/protein).
+## 差异表达与细胞组成（28）
 
-## Cell Annotation
+**Run\***：`RunDEtest RunMetaCell RunmcRigor RunMilo RunPropeller RunscCODA RunProportionTest RunPermutation RunDeconvolution RunCIBERSORT RunESTIMATE`
 
-```r
-srt <- RunSingleR(srt, ref = "HumanPrimaryCellAtlas")        # celldex references
-srt <- RunCellTypist(srt, model = "Immune_All_Low.pkl")      # Python CellTypist via reticulate
-srt <- RunScmap(srt, ref = ref_srt)
-srt <- RunKNNPredict(srt, ref = ref_srt, label = "cell_type")
-srt <- RunLabelTransfer(srt, reference, method="Seurat"|"symphony"|...)  # NEW
-srt <- RunReferenceMapping(srt, reference, ...)                          # NEW (scArches-style)
-srt <- RunSciBet(srt, ref = ref_srt, label = "cell_type")                # NEW
-srt <- RunCellCycle(srt, method = "Seurat"|"cyclone"|"tricycle")         # NEW (was Seurat-only)
-# Malignant-cell identification (NEW):
-srt <- RunscMalignantFinder(srt, ...)
-srt <- RunscMalignantRegion(srt, ...)
-srt <- RunscMalignantStates(srt, ...)
-```
+**其它**：`FindAllMarkers FindMarkers FindExpressedMarkers FoldChange DEtestPlot DEtestManhattanPlot DEtestRingPlot VolcanoPlot AggregateExpression† AverageExpression† MetaCellPlot ProportionTestPlot DeconvolutionPlot ImmuneAbundancePlot EstimateScorePlot EstimateGenePlot GeneImmuneCorPlot`
 
-## Marker Genes & Differential Expression
+## 功能与通路（20）
 
-```r
-srt <- FindExpressedMarkers(srt, ...)        # scop variant
-# Plus Seurat-native: FindAllMarkers / FindMarkers (called directly on srt)
-FoldChange(srt, ...)                          # Seurat-native fold-change (now exported)
-de <- RunDEtest(srt, group.by = "condition",
-                method = "DESeq2",    # "DESeq2" | "edgeR" | "limma" | "MAST" | "Wilcox"
-                cells.group.by = "cell_type",  # pseudobulk aggregate
-                batch = "orig.ident")
-de <- RunRareQ(srt, ...)                      # rare-population DE (NEW)
-```
+**Run\***：`RunEnrichment RunGSEA RunGSVA RunIREA† RunMetabolism RunscFEA`
 
-## Trajectory & Pseudotime
+**其它**：`EnrichmentPlot EnrichmentMirrorPlot† FerrisWheelPlot GSEAPlot AddModuleScore† CellScoring CellScoringPlot† GSVAPlot PrepareIREA† IREAPlot† MetabolismPlot scFEAHeatmap scFEAVolcanoPlot scFEABalanceBarPlot`
 
-```r
-srt <- RunMonocle3(srt); srt <- RunMonocle2(srt)
-srt <- RunSlingshot(srt)
-srt <- RunPAGA(srt)
-srt <- RunPalantir(srt); srt <- RunCytoTRACE(srt)
-srt <- RunCellRank(srt); srt <- RunWOT(srt)
-# NEW in 0.8.9:
-srt <- RunFitDevo(srt, ...)     # developmental potential
-srt <- RunVECTOR(srt, ...)      # RNA velocity-encoded trajectory
-srt <- RuntAge(srt, ...)        # transcriptional age
-```
+## 轨迹与命运（31）
 
-## RNA Velocity
+**Run\***：`RunMonocle2 RunMonocle3 RunPAGA RunPalantir RunSlingshot RunCell2fate† RunSCVELO RunVECTOR RunCellRank RunWOT RunDynamicFeatures RunDynamicEnrichment RunCellRankTrends† RunCellRankEnrichment† RunCytoTRACE RunFitDevo RuntAge`
 
-```r
-srt <- RunSCVELO(srt, mode = "dynamical",   # requires reticulate + scvelo
-                 loom_path = "velocyto.loom")
-srt <- RunSecActVelocity(srt, ...)           # SecAct-based velocity (NEW)
-VelocityPlot(srt)
-```
+**其它**：`PAGAPlot PalantirTrajectoryPlot VelocityPlot VECTORPlot CellRankPlot† LineagePlot BranchStreamPlot PseudotimeProjectionPlot DynamicPlot DynamicHeatmap PrepareCytoTRACE2† CytoTRACEPlot FitDevoPlot tAgePlot`
 
-## Cell-Cell Communication
+## 细胞通讯（30）
 
-```r
-srt <- RunCellChat(srt, group.by = "cell_type")               # classic
-srt <- RunCCC(srt, ...)                                       # unified CCC dispatcher (NEW)
-srt <- RunCellphoneDB(srt, group.by, species="Homo_sapiens")  # NEW (Python via reticulate)
-srt <- RunLIANA(srt, group.by, method="natmi"|"connectome"|"logfc"|...)  # NEW
-srt <- RunNichenetr(srt, ...)                                 # NEW
-srt <- RunMultiNichenetr(srt, ...)                            # NEW (multi-sample)
-srt <- RunMistyR(srt, ...)                                    # NEW (multiview)
-srt <- RunGiottoCellProximity(srt, ...)                       # NEW
-# SecAct family (NEW — spatially resolved signaling):
-srt <- RunSecAct(srt, ...)
-srt <- RunSecActCCC(srt, ...)
-srt <- RunSecActPatternGenes(srt, ...)
-srt <- RunSecActSignalingPattern(srt, ...)
-# Spatial CCC:
-srt <- RunSpatialCellChat(srt, ...)                           # NEW (was NOT wrapped in 0.8.0)
-```
+**Run\***：`RunCCC RunCellChat RunCellphoneDB RunLIANA RunMDIC3 RunscOMM RunNichenetr RunMultiNichenetr RunSpaTalk† RunCOMMOT† RunSpatialDM† RunSpatialCellChat RunSecAct RunSecActCCC RunSecActSignalingPattern RunSecActPatternGenes RunSecActVelocity`
 
-## Enrichment & Pathway
+**其它**：`SpaTalkPlot† COMMOTPlot† SpatialDMPlot† GetSpatialDMResult† SpatialCellChatPlot GetCCCObject ListCCCDB† PrepareCCCDB† ccc_to_adata ccc_to_liana CCCHeatmap CCCNetworkPlot CCCStatPlot`
 
-```r
-srt <- RunGSEA(srt, geneset = "H")
-srt <- RunEnrichment(srt, group.by = "cell_type")
-srt <- RunDynamicEnrichment(srt, along = "pseudotime")
-srt <- RunDynamicFeatures(srt, along = "pseudotime")
-# NEW in 0.8.9:
-srt <- RunGSVA(srt, ...)           # gene-set variation analysis
-srt <- RunDorothea(srt, ...)       # TF activity (dorothea)
-srt <- RunAugur(srt, ...)          # cell-type prioritization
-srt <- RunESTIMATE(srt, ...)       # tumor purity / immune infiltration
-srt <- RunMetabolism(srt, ...)     # scMetabolism-style
-srt <- RunFWP(srt, ...)            # functional whole-population
-srt <- RunscFEA(srt, ...)          # metabolic flux (NEW)
-```
+## 基因调控网络（11）
 
-## Composition / Differential Abundance
+**Run\***：`RunGRN RunGRNBoost2 RunGENIE3 RunGNIPLR RunSCENIC RunCisTarget RunDorothea RunSCENICPlus`
 
-```r
-srt <- RunProportionTest(srt)                  # basic proportion test
-# Compositional-rigorous DA (all NEW — were NOT wrapped in 0.8.0):
-srt <- RunMilo(srt, group.by, split.by, sample.by, comparison = NULL)   # miloR
-srt <- RunscCODA(srt, group.by, split.by, sample.by, comparison = NULL) # scCODA
-srt <- RunPropeller(srt, ...)                                            # propeller
-srt <- RunLISI(srt, ...)                                                 # local inverse Simpson
-srt <- RunMDIC3(srt, ...)                                                # MDIC3
-srt <- RunStatialKontextual(srt, ...)                                    # Statial
-srt <- RunmcRigor(srt, ...)                                              # mcRigor
-```
+**其它**：`SCENICPlot DorotheaPlot SCENICPlusPlot†`
 
-> **Compositional discipline (unchanged)**: cell-type proportions sum to 1 → chi-square/Fisher invalid → use Milo/scCODA/Propeller. These are now all wrapped in scop 0.8.9 (previously required standalone packages).
+## 表型与扰动（10）
 
-## Reference Mapping (scArches-style)
+**Run\***：`RunScissor RunAugur RunFWP RunCellOracle† RunscTenifoldKnk RunscTenifoldNet`
 
-```r
-srt <- RunSCExplorer(srt);  srt <- PrepareSCExplorer(srt)
-srt <- RunKNNMap(srt);      srt <- RunSeuratMap(srt)
-srt <- RunSymphonyMap(srt); srt <- RunCSSMap(srt)
-```
+**其它**：`ScissorPlot CellOraclePlot† scTenifoldKnkPlot scTenifoldNetPlot`
 
-## GRN / Regulome — ALL NEW
+## ATAC 与多组学（23）
 
-```r
-srt <- RunSCENIC(srt, ...)        # classic SCENIC (pySCENIC wrapper)
-srt <- RunSCENICPlus(srt, rna_assay="RNA", atac_assay="peaks", ...)  # multi-omics GRN
-srt <- RunCisTarget(srt, ...)     # cisTarget motif enrichment
-srt <- RunGENIE3(srt, ...)        # GENIE3
-srt <- RunGRNBoost2(srt, ...)     # GRNBoost2
-srt <- RunGRN(srt, ...)           # unified GRN dispatcher
-srt <- RunGNIPLR(srt, ...)        # GNIPLR
-srt <- RunscTenifoldKnk(srt, ...) # GRN KO ranking (perturbation prediction Route B)
-srt <- RunscTenifoldNet(srt, ...) # GRN construction
-```
+**Run\***：`RunATACQC RunATACRegionMatrix† RunGenomeTiles† RunATACFootprint† RunMotifEnrichment† RunChromVAR† RunATACCoaccessibility† RunGeneActivity† RunLinkPeaks†`
 
-## Spatial domains / SVG / network — ALL NEW (most were NOT wrapped in 0.8.0)
+**其它**：`ATACDepthCorPlot† ATACTSSPlot† ATACFragmentPlot† CoverageTrackPlot ATACRegionHeatmap† ATACRegionPlot† CallATACPeaks† CombineATACPeaks† RecountATAC† FilterATACPeaks† AnnotateATACPeaks† ATACFootprintPlot† ATACMotifPlot† AddATACMotifs†`
 
-```r
-srt <- RunBANKSY(srt, assay=NULL, layer="data", features=NULL, ...)   # BANKSY domain
-srt <- RunBayesSpace(srt, ...)                                        # BayesSpace domain
-srt <- RunSmoothClust(srt, ...)                                       # SmoothClust
-srt <- RunMERINGUE(srt, ...)                                          # MERINGUE
-srt <- RunSpaNorm(srt, ...)                                           # SpaNorm normalization
-srt <- RunSpatialNetwork(srt, ...)                                    # spatial graph
-srt <- RunSpatialVariableFeatures(srt, ...)                           # SVG
-srt <- RunSpatialGradientFeatures(srt, ...)                           # spatial gradient
-srt <- RunSpatialIntegration(srt, ...)                                # multi-section spatial integration
-# Giotto workflow family:
-srt <- RunGiottoWorkflow(x, steps=c("basic","full"), group.by=NULL, return_seurat=TRUE)
-srt <- RunGiottoSpatialGenes(srt, ...)
-srt <- RunGiottoSpatialModules(srt, ...)
-# Semla family:
-srt <- RunSemlaLocalG(srt, ...)
-srt <- RunSemlaRadialDistance(srt, ...)
-srt <- RunSemlaSpatialNetwork(srt, ...)
-srt <- RunSpatialEcoTyper(srt, ...)                                    # spatial EcoTyper
-```
+## 空间组学（37）
 
-## Spatial deconvolution — ALL NEW (were NOT wrapped in 0.8.0)
+**Run\***：`RunSpotQC RunSpotSweeper RunSpaNorm RunRCTD RunCell2location RunCARD RunSPOTlight RunSTdeconvolve RunSpatialEcoTyper RunBayesSpace RunBANKSY RunCytoSPACE RunSmoothClust RunMERINGUE RunSpatialVariableFeatures RunSpatialGradientFeatures RunCSIDE RunSpatialNeighborhood RunSpatialNetwork RunMistyR RunStatialKontextual RunSpatialIntegration RunSpatialBenchmark†`
 
-```r
-srt <- RunDeconvolution(srt, method=..., ...)    # unified dispatcher
-srt <- RunRCTD(srt, reference, reference_label="celltype", ...)      # spacexr RCTD
-srt <- RunCell2location(srt, ...)                                     # cell2location (Python via reticulate)
-srt <- RunSPOTlight(srt, ...)                                         # SPOTlight
-srt <- RunSTdeconvolve(srt, ...)                                      # STdeconvolve (reference-free)
-srt <- RunCytoSPACE(srt, ...)                                         # CytoSPACE
-srt <- RunCARD(srt, ...)                                              # CARD
-srt <- RunSpatialDWLS(srt, ...)                                       # spatial DWLS
-# CSIDE (differential expression within deconvolution):
-srt <- RunCSIDE(srt, ...)
-```
+**其它**：`Cell2locationPlot STdeconvolvePlot SpatialDeconvolutionPlot† SpatialVariableFeaturePlot SpatialGradientPlot SpatialNeighborhoodProfile† SpatialNeighborhoodPlot SpatialNetworkPlot MistyRPlot StatialKontextualPlot SpatialIntegrationPlot SpatialBenchmarkPlot† SpatialSpotPlot SpatialCellPlot`
 
-> **Python parallel**: omicverse `ov.space.Deconvolution` also wraps cell2location/Tangram/RCTD/Starfysh/flashdeconv in Python. For R/Seurat workflows, use the scop verbs above.
+## 基因组变异与性状关联（4）
 
-## CNV / malignant inference
+**Run\***：`RunCNV RunscPagwas`
 
-```r
-srt <- RunCNV(srt, method = "copykat"|"fastCNV"|"scevan"|"infercnv", ...)  # NEW
-```
+**其它**：`CNVPlot PlotscPagwas†`
 
-## Benchmark / permutation
+## 可视化与交互探索（10）
 
-```r
-BenchmarkPlot(srt, ...)        # benchmark visualization (RunBenchmark does NOT exist in scop 0.8.9)
-RunPermutation(srt, ...)      # NEW — permutation testing
-```
+**Run\***：`RunSCExplorer`
 
-## Other analysis verbs
+**其它**：`CellStatPlot FeatureCorPlot FeatureStatPlot CellCorHeatmap FeatureHeatmap GroupHeatmap theme_scop† theme_spatial† PrepareSCExplorer`
 
-```r
-srt <- RunCIBERSORT(srt, ...)       # bulk-style deconvolution (NEW)
-srt <- RunCoEmbedding(srt, ...)     # cross-modality co-embedding (NEW)
-srt <- RunDynamicFeatures(srt, along="pseudotime")
-srt <- RunMetaCell(srt, ...)        # MetaCell (NEW)
-srt <- RunScissor(srt, ...)         # Scissor (bulk-scRNA integration, NEW)
-srt <- RunscOMM(srt, ...)           # scOMM (NEW)
-srt <- RunscPagwas(srt, ...)        # scPagwas GWAS integration (NEW)
-```
+## 数据 IO 与对象管理（39）
 
-## Python interop (verified)
+**其它**：`ReadATACData† ReadMultiomeData† ReadSpatialData† CheckATACData† CheckDataType CheckDataList CheckDataMerge ExportATACResults† adata_to_srt srt_to_adata h5ad_to_srt srt_to_h5ad loom_to_adata loom_to_srt srt_to_spe spe_to_srt srt_to_giotto giotto_to_srt SpatialCoordinates SetSpatialImageAxes† GetSpatialGraph GetSpatialResult DefaultReduction FetchDataZero GetAssayData5 RecoverCounts RenameClusters srt_append srt_reorder AddFeaturesData GetFeaturesData AnnotateFeatures GetSimilarFeatures RenameFeatures GeneConvert ConvertHomologs CreateDataFile CreateMetaFile FetchH5`
 
-```r
-library(scop)
-srt    <- adata_to_srt(adata)        # AnnData (Python) -> Seurat
-adata  <- srt_to_adata(srt)          # Seurat -> AnnData
-# NEW in 0.8.9 — more conversions now wrapped (previously NOT):
-srt    <- h5ad_to_srt(h5ad_path)     # h5ad file -> Seurat
-adata  <- loom_to_adata(loom_path)   # .loom -> AnnData
-srt    <- loom_to_srt(loom_path)     # .loom -> Seurat
-srt    <- spe_to_srt(spe)            # SpatialExperiment -> Seurat
-spe    <- srt_to_spe(srt)            # Seurat -> SpatialExperiment
-srt    <- spata2_to_srt(spata2_obj)  # spata2 -> Seurat
-spata2 <- srt_to_spata2(srt)         # Seurat -> spata2
-srt    <- srt_to_h5ad(srt, path)     # Seurat -> h5ad file
-srt    <- srt_to_giotto(srt)         # Seurat -> Giotto
-srt    <- giotto_to_srt(giotto_obj)  # Giotto -> Seurat
-srt    <- AddGiottoToSeurat(srt, giotto_obj)
-# Python env management:
-scop::check_python(); scop::PrepareEnv("scvelo"); scop::ListEnv(); scop::RemoveEnv()
-scop::remove_python("scvelo")
-# Cross-species homolog conversion (NEW — was biomaRt standalone):
-srt <- ConvertHomologs(srt, from_species, to_species)
-```
+## 数据库资源与 Python 环境（35）
 
-## Visualization (thisplot integration)
+**其它**：`ListDB PrepareDB PrepareCustomDB† PrepareGO† PrepareKEGG† PrepareWikiPathway† PrepareReactome† PrepareMSigDB† PrepareCORUM† PrepareMP† PrepareDO† PrepareHPO† PreparePFAM† PrepareChromosome† PrepareGeneType† PrepareEnzyme† PrepareTF† PrepareTFLink† PrepareHTFtarget† PrepareTRRUST† PrepareJASPAR† PrepareENCODE† PrepareCSPA† PrepareSurfaceome† PrepareSPRomeDB† PrepareVerSeDa† PrepareCellTalk† PrepareCellChat† check_python env_requirements env_info† ListEnv PrepareEnv remove_python RemoveEnv`
 
-> scop 0.8.9 exports a large set of plotters via the `thisplot` package. Representative ones:
+## 0.8.9 → 上游：改名与删除
 
-```r
-CellDimPlot(srt, group.by = "cell_type", reduction = "umap")
-CellDimPlot3D(srt, reduction = "umap2")
-FeatureDimPlot(srt, features = c("CD3D","MS4A1"))
-FeatureHeatmap(srt, features = markers, group.by = "cell_type")
-GroupHeatmap(srt, group.by = "cell_type")
-VolcanoPlot(de)
-DEtestPlot(de); DEtestManhattanPlot(de); DEtestRingPlot(de)    # NEW
-ClusterTreePlot(srt)                                            # NEW (dendrogram)
-PseudotimeProjectionPlot(srt)                                   # NEW
-DynamicHeatmap(srt, along = "pseudotime"); DynamicPlot(srt)
-PAGAPlot(srt); LineagePlot(srt); TACSPlot(srt)
-CytoTRACEPlot(srt); PalantirTrajectoryPlot(srt)                # NEW
-CellStatPlot(srt, group.by = "cell_type"); CellDensityPlot(srt)
-GSEAPlot(gsea); EnrichmentPlot(enr)
-GSVAPlot(srt); DorotheaPlot(srt)                               # NEW (Augur has no dedicated Plot verb; use RunAugur result + generic plotting)
-# CCC plots (NEW):
-CCCHeatmap(srt); CCCNetworkPlot(srt); CCCStatPlot(srt)
-SpatialCellChatPlot(srt)                                        # renamed from CellChatPlot in 0.8.0
-# Spatial plots (NEW):
-SpatialSpotPlot(srt); SpatialCellPlot(srt); SpatialNetworkPlot(srt)
-Cell2locationPlot(srt); DeconvolutionPlot(srt)  # NOTE: SpatialDeconvolutionPlot does NOT exist in scop 0.8.9
-SpatialGradientPlot(srt); SpatialVariableFeaturePlot(srt); SpatialNeighborhoodPlot(srt)
-SpatialIntegrationPlot(srt); SpatialCoordinates(srt)
-SpatialEcoTyperSpatialPlot(srt); SpatialEcoTyperCompositionPlot(srt)
-# CNV / malignant:
-CNVPlot(srt)
-# Other:
-NMFHeatmap(srt); MetaCellPlot(srt); LISIPlot(srt)
-ImmuneAbundancePlot(srt); GeneImmuneCorPlot(srt)
-StatialKontextualPlot(srt); VECTORPlot(srt); FitDevoPlot(srt)
-ScissorPlot(srt); tAgePlot(srt)
-scFEAHeatmap(srt); scFEAVolcanoPlot(srt); scFEABalanceBarPlot(srt)
-scTenifoldKnkPlot(srt); scTenifoldNetPlot(srt)
-EstimateGenePlot(srt); EstimateScorePlot(srt)
-FerrisWheelPlot(srt); MistyRPlot(srt); SCENICPlot(srt)
-CoverageTrackPlot(srt); GiottoPlot(srt)
-ProjectionPlot(srt, ref = ref_srt)
-VelocityPlot(srt)
-```
+| 0.8.9 | 上游最新 | 类型 |
+|---|---|---|
+| `standard_scop()` | `RunStandardWorkflow()` | 改名（旧名警告，1.0.0 移除） |
+| `integration_scop(integration_method=)` | `RunIntegration(integration_methods=)` | 改名 + 复数 |
+| 所有 `Fn(srt=)` | `Fn(object=)` | 改名（`srt=` 警告，1.0.0 移除） |
+| `db_scDblFinder/db_scds/db_Scrublet/db_DoubletDetection` | `RunscDblFinder/Runscds/RunScrublet/RunDoubletDetection` | 改名 |
+| `RunBenchmark()` / `BenchmarkPlot()` | `RunSpatialBenchmark()` / `SpatialBenchmarkPlot()` | 改名 |
+| `ListLIANAResources()` | `ListCCCDB()` | 改名 |
+| `RunscPaGWAS()` | `RunscPagwas()` | 大小写改名 |
+| `LISIPlot()` | `IntegrationBenchmarkPlot(plot_type="box")` | 删除 |
+| `RunSpatialDWLS()` | `RunRCTD()` / `RunCARD()` / `RunSPOTlight()` | 删除 |
+| `SpatialEcoTyperCompositionPlot()` / `SpatialEcoTyperSpatialPlot()` | `CellStatPlot()` / `SpatialSpotPlot()` | 删除 |
+| `SpatialBackendStatus()` / `ListSpatialMethods()` / `SpatialResultInfo()` | 各 producer 的 `srt@tools` 条目及其访问/绘图函数（`GetSpatialResult()` 仍导出） | 删除 |
+| `RunGiotto*()`、`Giotto*()` 绘图、`AddGiottoToSeurat()`、`SeuratToScopGiotto()` | 无（`srt_to_giotto()`/`giotto_to_srt()` 仍在） | 删除 |
+| `RunSemla*()`（4 个）、`RunSpatialQM()` | 无 | 删除 |
+| `srt_to_spata2()` / `spata2_to_srt()` | 无（SPATA2 仅保留 C++ 梯度路径） | 删除 |
+| `ListScopDatasets()` / `LoadScopDataset()` | 无 | 删除 |
+| `SCTransform` 的 scop 再导出 | 用 `Seurat::SCTransform()` | 删除 |
+| 线程参数 `n_threads` / `ncores` / `n_cores` | `cores` | 统一 |
 
-## Utilities & DB
+## Capability gaps — scop 最新版仍未包装（用独立包）
 
-```r
-GeneConvert(srt, ...)              # gene ID conversion
-ConvertHomologs(srt, ...)          # cross-species homologs (NEW)
-AnnotateFeatures(srt, ...); AddFeaturesData(srt, ...)
-GetAssayData5(srt, ...); GetFeaturesData(srt, ...); FetchDataZero(srt, ...)
-DefaultReduction(srt); RenameFeatures(srt, ...)
-ListDB(); PrepareDB(...); ListEnv(); ListScopDatasets(); LoadScopDataset()
-ListSpatialMethods()               # NEW
-CheckDataList(...); CheckDataMerge(...); CheckDataType(...)
-CreateDataFile(...); CreateMetaFile(...)
-FetchH5(...)
-scop_logo(); env_requirements()
-db_Scrublet / db_DoubletDetection / db_scDblFinder / db_scds   # doublet backends
-CycGenePrefetch(...)
-GetSimilarFeatures(...); CellTypistModels(); TrainCellTypist(srt, ...)
-SpatialBackendStatus()             # NEW — check spatial backend availability
-GetSpatialGraph(srt); GetSpatialResult(srt); SpatialResultInfo(srt)
-ccc_to_adata(ccc); ccc_to_liana(ccc)   # CCC result conversion
-```
-
----
-
-## Capability gaps — NOT in scop 0.8.9 (use standalone packages)
-
-> **0.8.0 → 0.8.9 change**: this table shrank dramatically. Most previously-listed gaps (SCENIC+/Milo/RCTD/BANKSY/SecAct/EcoTyper/Giotto/SmoothClust/scCODA/CARD/SPOTlight/CytoSPACE/CNV/GSVA/Dorothea/Augur/scTenifoldKnk) are now wrapped. Remaining gaps:
-
-| Capability | Use instead |
+| 能力 | 用什么 |
 |---|---|
-| **moscot** (optimal transport trajectory) | `moscot` Python package — not wrapped in scop or omicverse; feeds CellRank's RealTimeKernel |
-| **CellOracle** (GRN virtual KO, Python) | `celloracle` Python package — for perturbation Path B with only WT scRNA-seq |
-| **SpatialGlue / MENDER / BINARY / GraphST** (spatial domain, Python) | standalone Python packages — scop wraps BANKSY/BayesSpace/Giotto but not these Python-native methods; or `ov.space` wrappers |
-| **STAGATE / SpaceFlow / STAligner / GASTON** (spatial domain, omicverse) | `ov.space.pySTAGATE` / `pySpaceFlow` / `pySTAligner` / `GASTON` in omicverse — scop does not wrap these |
-| **COMMOT** (spatial CCC) | `COMMOT` Python package — scop's spatial CCC is via `RunSpatialCellChat`/`RunSecActCCC`, not COMMOT |
-| **Baysor** (image-less segmentation) | `baysor` Julia/CLI — not an R package; run externally |
-| **bin2cell** (Visium HD) | `bin2cell` Python — wrapped in `ov.space.bin2cell`, not scop |
-| **cellpose** (segmentation) | `cellpose` Python — used via `ov.space.visium_10x_hd_cellpose_expand`, not scop |
-| **Multi-modal WNN beyond Seurat** | Seurat-native `FindMultiModalNeighbors` — scop's `WNN_integrate` wraps it; for non-Seurat multi-omics use `muon`/`scglue` |
+| moscot（最优传输时空映射） | `moscot`（Python）；输出可接 CellRank RealTimeKernel |
+| STAGATE / SpaceFlow / STAligner / GASTON | `ov.space.pySTAGATE` / `pySpaceFlow` / `pySTAligner` / `GASTON`（omicverse）或独立包 |
+| SpatialGlue / MENDER / BINARY / GraphST | 独立 Python 包 |
+| Baysor（无图像分割） | 独立 CLI（Julia） |
+| bin2cell / cellpose | `ov.space.bin2cell`（omicverse）/ `cellpose` |
+| hdWGCNA / WGCNA / Mfuzz | 独立 R 包（Seurat 作容器） |
+| Mixscape | `Seurat::Mixscape()`（Seurat 原生） |
+| NicheCompass、TissueTypist、OrganAxis | 独立包 |
+| Arc State（扰动预测 CLI） | `uv tool install arc-state`（见 `single-cell/perturbation`） |
 
-> **Rule**: if you see a `RunX` verb not in this file, **verify it exists** before using:
-> `exists("RunX", where = asNamespace("scop"))`. Re-run `scripts/scop_api_check.R` after any scop upgrade.
+**0.9 起已包装、不再是缺口**：CellOracle（`RunCellOracle`）、COMMOT（`RunCOMMOT`）、SpaTalk、SpatialDM、cell2location（`RunCell2location`）、SCENIC+、Milo/scCODA/Propeller、RCTD/SPOTlight/CARD/STdeconvolve、BANKSY/BayesSpace/SmoothClust、CNV（copykat/fastCNV/scevan/infercnv/numbat）。
+
+## Seurat 6 相关（scop dev main，2026-11-13 起）
+
+- `ReadSpatialData(technology = "atera")`；`bin.size` 可混合 bins 与 `"polygons"`（Visium HD bins + 分割细胞）。
+- 磁盘回端的 normalize / HVF / scale / PCA 走 Seurat 自己的实现，不把 counts 强制读进内存。
+- `SpatialCellPlot()` 支持 named boundaries、仅质心图像、孔洞、ROI 选择、分子与 Atera 形态叠加；FOV 类图默认 y 向下（`flip.y = FALSE` 恢复旧布局），存储坐标不变。
+- Seurat 6 自身新增（scop 未包装，直接用 `Seurat::`）：scSLIDE 样本级分析（`PrepareSampleObject` / `SketchDataByGroup` / `GenerateSampleObject` …）、`RunPLS`、`TrajDETest`、`RunDiffusionMap`、`PlotAnnotatedHeatmap`、`ReadAtera`/`LoadAtera`、`setThreads()`/`getThreads()`（5.6 起）。

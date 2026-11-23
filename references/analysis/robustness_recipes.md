@@ -79,7 +79,45 @@ sign_consistent = df.groupby(['state', 'pathway'])['rho'] \
 **做法**：逐个去掉输入（marker/种子/参照）重建 → 与全量版比：①逐单元一致率（分整体与 high-signal 子集两口径报，如 ≥93.4% 全 bins / ≥77.9% CM-high bins）；②关键统计在各变体下的稳定性（如 MYH6 atrial>ventricular 在 3 时点×9 变体全成立）。**不可分处如实报**（例：LV vs RV 在 bin 级 marker 上 |Δz|<0.1 → 只能几何分云并文档化）。
 **报法**：一致率表 + 关键结论稳健性一句话；不一致子集（如某时点 ~25% bins 无 marker 支持）单独 caveat 该时点的专属比较。
 
+## R7 大样本置换检验的向量化写法（bin 级检验必备）
+
+**场景**：相关/差异检验要在几万到几十万个空间 bin 或单细胞上做置换检验。逐次调用 `scipy.stats.spearmanr` 会每次重算秩，n≈10 万 × 2000 次曾经跑不完。
+**做法**：秩只算一次，置换时只打乱一侧的秩，点积/n 就是 Spearman ρ。
+```python
+def perm_p_fast(x, y, n=5000, seed=0):
+    import numpy as np, pandas as pd
+    from scipy.stats import spearmanr
+    rng = np.random.default_rng(seed)
+    ok = np.isfinite(x) & np.isfinite(y); x, y = np.asarray(x)[ok], np.asarray(y)[ok]
+    r = spearmanr(x, y).statistic
+    if len(x) <= 2000:
+        null = np.array([spearmanr(x, rng.permutation(y)).statistic for _ in range(n)])
+    else:   # rank once, permute one side
+        xr = pd.Series(x).rank().values; yr = pd.Series(y).rank().values
+        xr = (xr - xr.mean()) / xr.std(); yr = (yr - yr.mean()) / yr.std()
+        null = np.array([xr @ yr[rng.permutation(len(yr))] / len(yr) for _ in range(n)])
+    return r, (1 + (np.abs(null) >= abs(r)).sum()) / (1 + n)
+```
+**注意**：置换的是独立性假设成立的那一侧。供体级结论仍然在供体级打乱（R2）；bin 级置换只回答"这个空间模式比随机位置强多少"，不替代供体级推断。
+
+## R8 空间耦合的循环平移零模型（比块标签置换更保守）
+
+**场景**：同一张切片上两个程序"共变"（如某心肌状态与某间质程序沿瓣膜邻接轴同升同降）。
+**做法**：把其中一个程序沿蛇形扫描序做**循环平移**（保留它自身的空间自相关，只破坏与另一程序的对位），≥1000 次；多个耦合对时族内取 maxT。
+**报法**：循环平移零模型下的经验 P + maxT。实战：块标签置换下"显著"的耦合，在循环平移零模型 + 族 maxT 下全部消失——后者才是该报的结论。
+
+## R9 负对照菜单（每条头条关联至少配一个）
+
+| 对照 | 怎么做 | 说明什么 |
+|---|---|---|
+| 伙伴对照 | 同一套流程跑一个"不该有信号"的细胞类型/基因集/区域 | 对照也显著 = 流程本身产信号 |
+| 标签置换 | 条件标签在供体级打乱（R2）；空间特征在循环平移零模型下打乱（R8） | 零分布下的位置 |
+| 对照扰动 | CellOracle 的 random/control KO；GRN 打乱后的 KO | 扰动效应是否特异（实战：control KO 自身位移 −0.062） |
+| 改名检查 | 新"模块"与已知程序的相关；去掉定义基因后结论是否还成立 | 新模块是不是旧信号的改名（实战：CAVD 模块 = POSTN） |
+
+对照也"显著"时，结论降级并在日志里写明。
+
 ## 使用顺序建议
 
-投稿前加固 = R1/R2（CI+null）→ R3（校正族）→ R4（空间重复性）→ R5/R6（主观与推导环节）。
+投稿前加固 = R1/R2（CI+null）→ R3（校正族）→ R4（空间重复性）→ R5/R6（主观与推导环节）→ R7/R8（大样本与空间耦合的零模型）→ R9（负对照）。
 每条配方产物（表+CI）按 fig_tables 规则归档，caption 只从表引用（`stats_convention.md` §3 单一数字源）。

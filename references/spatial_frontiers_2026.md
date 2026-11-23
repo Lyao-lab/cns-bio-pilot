@@ -1,5 +1,5 @@
 # Spatial Frontiers 2026 — 空转分析方法前沿与选型裁决（2026-04~10 调研消化版）
-> as_of: 2026-10-09 | review_by: 2027-01-09 | cadence: 季度（基准/工具结论衰减快）（过期由 evals/freshness_check.py 报 ERROR；调研 runbook 见 pitfall_inbox/evals）
+> as_of: 2026-11-23 | review_by: 2027-02-23 | cadence: 季度（基准/工具结论衰减快）（过期由 evals/freshness_check.py 报 ERROR；调研 runbook 见 pitfall_inbox/evals）
 
 > **来源**：2026-10-09 两轮文献调研（33 条方法条目 + 13 篇顶刊应用论文，全部逐篇核实，原始档案
 > `/home/longyao/data/lit_surveys/202610_st_{methods,applications}.md`）。
@@ -21,6 +21,7 @@
 | 去卷积 | cell2location/RCTD/SONAR 领先但**简单基线（NNLS）打平**；跨平台迁移 SpatialDecon/c2l 最可靠（三基准合并结论） | cell2location ✅（本项目主用）+ RCTD(scop) ✅ 双报 | 稀有细胞类型是所有方法死穴——报告丰度下限；不要因为"更复杂"选方法 |
 | 空间域 | **单方法定稿不合规**：参数变异可超方法变异（SACCELERATOR 22 法基准）→ 共识聚类 + 专家在环 | ov.space 内置多法 ✅（STAGATE/CAST/GASTON/cellcharter）跑 ≥2 + ARI 一致性 + 分歧处人工裁决；BANKSY ✅（本项目已用） | 扩展性：仅 CellCharter 能吃 Visium HD 2μm；人工 GT 不当金标准 |
 | niche 识别 | **域分割工具 ≠ niche 工具**（CosMx 基准：多数默认配置恢复不了 niche 边界）；microniche 允许重叠是新解 | niche = 细胞类型组合 + 邻域统计（squidpy nhood/co_occurrence ✅）+ 类型加权；VIMA microniche 指纹 🔧(GPU) | 用域工具做 niche 时必须对核心谱系加权并验证边界恢复 |
+| niche 跨切片标注 / 连续组织轴 | 监督式 niche 分类器可把专家注释迁移到新切片，并给出置信度（TissueTypist，Cranley et al. Nature 2026：逻辑回归，特征 = 自身表达 + 邻域逐基因 max + 距组织边缘距离；留一切片交叉验证细粒度 κ=0.75，MERFISH 外部 κ=0.51）；连续组织轴（OrganAxis：手动锚定两层 → 每点到两层距离 → 归一化 Sigmoid 轴）让不同大小/阶段的切片可沿同一坐标比较 | TissueTypist 🔧（github Teichlab/TissueTypist，装前需许可；靶向 panel 需 panel 内重训练）；OrganAxis 按 `scipy.spatial.cKDTree` 自行实现 | 分类器不能发现新类型；无监督 domain ≠ niche；分类器结果要与自己的无监督 niche 做一致性核对 |
 | SVG / 空间 DE | 单样本 SVG ≠ 空间 DE；多样本（含生物学重复）空间 DE 已有正式方法 | 单样本：PROST/Moran/sepal ✅（多法共识 CASTL 思路：≥2 法取交集）；多样本队列：TESSERA 🔧(R) | "无重复的空间差异结论"2026 起过不了审——至少手搓 permutation null（§3） |
 | 空间 CCC | 方法间一致性 <0.42；**非空间先验（CellPhoneDB/CellChat）在成像平台有系统风险**；SpaCCI 综合最稳健 | 测序平台：COMMOT ✅ + LIANA+ ✅ 双报（现行做法正确）；成像平台：加 SpaCCI 🔧 或 SpatialDM 🔧 | CCC 结论永远配共定位证据；按平台分辨率选工具（GB 基准） |
 | 轨迹×空间 | "快照放电影"：分化+增殖+空间迁移联合重建（stVCR 旗舰） | 保守：DPT/Slingshot + 空间投射（现行）；进阶：stVCR 🔧(GPU) | 空间迁移主张必须有方法学支撑，不能从 UMAP/DPT 直接跳跃 |
@@ -81,8 +82,9 @@
 | `CASTL` | 共识 SVG | Python |
 | `stVCR` | 空间迁移+分化+增殖联合轨迹 | PyTorch GPU |
 | `STADiffuser` / `STITCH` | 虚拟切片 / in silico 重复 | GPU |
+| `TissueTypist` | 心脏 niche 层级分类器（7 粗 / 21 细，含 AV ring、Endocardial cushion-Valve） | Python；预训练权重 |
 
-> 装后必须：`python scripts/api_check.py --diff`（Core Rule 6）+ compat.yaml 登记。
+> 装后必须：`python scripts/api_check.py --diff`（C2）+ compat.yaml 登记。
 
 ## §8 与既有 skill 内容的分工
 

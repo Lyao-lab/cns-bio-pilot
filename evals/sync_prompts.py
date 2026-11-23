@@ -43,8 +43,9 @@ DISTRACTORS = [
 ROUTE_TEMPLATE = """你是 cns-bio-pilot 的路由器。阅读下面的路由规则，针对用户请求选择唯一一个最合适的子 skill。
 
 # 输出要求（严格遵守）
-- 只输出一行：选中的子 skill ID，必须从下方列表中原样选择
-- 若请求与所有子 skill 都无关，输出 NONE
+- 执行型请求：只输出一行，选中的子 skill ID，必须从下方列表中原样选择
+- 知识查询型请求（只命中下方规则里 \`ref:\` 开头的行）：只输出该行右端的目标文档路径（如 references/figure_templates.md）
+- 与下方所有行都无关：输出 NONE
 - 不要输出任何解释、标点或多余字符
 
 # 可选子 skill ID

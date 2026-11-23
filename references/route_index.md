@@ -8,7 +8,7 @@
 | 关键词（grep 命中词） | 目标文档 |
 |---|---|
 | 主图顺序 / fig 组织 / 第几张图 / 故事组织成图 / 图谱论文怎么排图 / figure templates | `references/figure_templates.md`（§0 路由：领域 C1-C15 × 故事 T1-T6；506 篇泛化）|
-| 判断 vs 规则 / 要不要破例 / 规则太死 / 过度合规 / 自由度 / 护栏 | `references/guards_vs_guides.md`（护栏 G1-G10 vs 指南两层分界 + 冲突优先级 + 反模式）|
+| 判断 vs 规则 / 要不要破例 / 规则太死 / 过度合规 / 自由度 / 护栏 | `references/guards_vs_guides.md`（护栏 vs 指南两层分界 + 冲突优先级 + 反模式）|
 | 并行 / 多 worker / fan-out / 子任务派发 / spec 契约 / 主 agent 验收 / 编排 | `references/orchestration_playbook.md`（O1-O5：并行口诀 + 五要素契约 + 写者纪律 + 验收表）|
 | 空转选型 / 2026 基准 / SACCELERATOR / 空间基础模型 / spatial FM / 去卷积基准 | `references/spatial_frontiers_2026.md`（§0 第一律 + §1 全管线裁决 + §5 FM 边界）|
 | 3D 重建 / 多切片对齐 / 虚拟切片 / 连续切片 | 同上 §4（适用边界：连续切片 ≥8 张才考虑 3D）|

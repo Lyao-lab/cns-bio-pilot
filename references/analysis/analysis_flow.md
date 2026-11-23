@@ -125,7 +125,7 @@ CCC → 通路层面聚合
 3. **反假说排除了吗**：比例变化不是抽样偏差？DE 不是 normalization artifact？CCC 不是单方法偶然？
 4. **降级路径走了吗**：当证据不够时，是否标注为"假说/exploratory"而不是硬下结论？
 
-## 自主分析的节奏（Core Rule 8 落地）
+## 自主分析的节奏（批次与人工复盘）
 
 ```
 Batch 1: QC → preprocess → cluster → annotation（确立全景）

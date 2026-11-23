@@ -6,8 +6,6 @@ metadata:
   primary_tool: scimap
 ---
 
-> **派发子任务自守**：本 skill 若再向下派发任何执行子任务，先把 `references/dispatch_cheatsheet.md` 的相关硬规则（A-E）写进子任务 spec——子智能体看不到本会话上下文，没写进 spec 的规则等于不存在。
-
 ## When NOT to use this skill
 - Data is spatial transcriptomics (Visium/Xenium/Stereo-seq), not protein → use `spatial/omicverse-spatial` or `spatial/multiomics`
 - Estimating spatial spot cell-type composition (deconvolution) → use `spatial/deconvolution`
@@ -136,7 +134,6 @@ sq.gr.spatial_neighbors(adata_rna)
 
 ## When to leave this skill (where to go)
 
-- After phenotyping/spatial-analysis batch — **before downstream** → `single-cell/research-planner` **Phase R** (Review & Re-plan, Core Rule 8): interpret results, discuss with researcher, revise plan
 - Write Methods describing protein gating/phenotyping → `presentation/manuscript-writing`
 - Multi-panel protein-expression spatial figures → `visualization/figure-production`
 - Paired spatial transcriptomics integration → `spatial/multiomics`

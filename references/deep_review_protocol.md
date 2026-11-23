@@ -11,6 +11,7 @@
 - 每个 caption/title/notes 里的定量声明 → 回溯到唯一计算表或 h5ad 实测（backed='r' 抽查）。
 - **机检**：python-pptx 全文提取 → 与依据表逐数字比对；grep 已知旧值清单（见 §2）。
 - 实例（本项目真实 catch）：谱系百分比标签错位（CM↔Mesen 数字互换）；donor 数 "3/窗" 实为 3/2/4/1/5；MYH6 区间混拼时点；DPT 中位数 0.33 → 重算 0.25。
+- **展示 = 检验**：逐 panel 核对画出来的指标/聚合方式/N 与检验所用一致（实例：TF 时间趋势热图画靶基因均值、检验用 AUCell 活性）。
 - **不可复现 = P0**：两种口径都复现不出的历史数值（实例：VIC OXPHOS ρ=+0.87 / G2M -0.70），一律降级/删除并记录到台账。
 
 ### 2. 统计方法学审计
@@ -53,7 +54,7 @@ fig_tables：每个 panel 的依据表有唯一归档副本+manifest 行；散�
 
 | 门 | 管什么 | 工具 |
 |---|---|---|
-| 像素门（E5） | 渲染层：截断/重叠/出界 | edge_sweep + visual-judge |
+| 像素门（E5） | 渲染层：截断/重叠/出界 | edge_sweep + 对渲染 PNG 的视觉验收（B13） |
 | 机检门 | 结构层：页数/图数/字号/md5 | `skills/presentation/scientific-slides/scripts/qa_deck.py` + `validate_presentation.py` + `scripts/edge_sweep.py` |
 | **数字门（本协议）** | **语义层：数字真、结论撑、文献立** | 溯源表 + python-pptx grep + R1-R6 配方 |
 三层全过才可外发。主智能体验收子任务交付时，数字门 = 对表抽检关键数字（不能只看汇报）。

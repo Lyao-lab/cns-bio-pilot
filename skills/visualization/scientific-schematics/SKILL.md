@@ -6,8 +6,6 @@ metadata:
   author: AIPOCH
 ---
 
-> **派发子任务自守**：本 skill 若再向下派发任何执行子任务，先把 `references/dispatch_cheatsheet.md` 的相关硬规则（A-E）写进子任务 spec——子智能体看不到本会话上下文，没写进 spec 的规则等于不存在。
-
 ## When NOT to use this skill
 - Data-driven plots (UMAP/volcano/heatmap/dotplot) → use `visualization/figure-production` (ov.pl.*)
 - 6-panel composite publication figure (already have sub-figures to assemble) → use `visualization/figure-production`
@@ -23,16 +21,6 @@ metadata:
 - Building **left-right comparison** figures (Normal vs Disease, Control vs Treatment).
 - **Graphical Abstract / TOC figure**: assemble an Input → Process → Output three-column summary from a paper abstract (see "Mode: Graphical Abstract" below).
 - Rapidly iterating on a diagram concept by editing JSON parameters — no API calls, no waiting.
-
-## Key Features
-- **Pure code, no AI API**: matplotlib + networkx render everything locally; zero network calls, zero API keys.
-- **JSON-parameter driven**: every template reads its layout/content from a `params` dict, so edits are one-line JSON changes.
-- **5 ready-made templates**: flow diagram, pathway cascade, feedback loop, left-right comparison, three-column graphical abstract.
-- **Consistent styling**: Morlandi palette + Navy titles, 300 DPI output, `.png/.pdf/.svg` auto-selected by output suffix.
-- Reference guidance (inline sections below):
-  - Best practices: see §Best Practices below
-  - Template params: see §5 Templates below
-  - Graphical abstract layout: see `references/graphical_abstract_layout.md`
 
 ## Dependencies
 - Python 3.10+ (recommended)
@@ -152,18 +140,6 @@ Input → Method → Finding 三栏并列，每栏标题框（带 icon）+ 条�
 }
 ```
 
-## Implementation Details
-### Pipeline
-1. **Parse**: `--template` 定位模板函数，`--params` 解析 JSON（文件路径或内联字符串）。
-2. **Render**: 模板函数在 matplotlib axes 上绘制（FancyBboxPatch 节点 / FancyArrowPatch 箭头 / 文本标签）。
-3. **Save**: 按 `-o` 后缀（`.png/.pdf/.svg`）调用 `fig.savefig`，默认 dpi=300。
-
-### Key Parameters
-- `--template <flow|pathway|feedback|comparison|graphical_abstract>`: 选择模板。
-- `--params <json|file>`: 模板内容与布局参数；省略时用模板默认示例。
-- `-o <path>`: 输出路径（后缀决定格式）。
-- `--dpi <int>`: 输出分辨率（默认 300）。
-
 ## Prerequisites (where inputs come from)
 
 - **Structured JSON params** → template content (steps / nodes+edges / loop type / comparison panels / abstract columns), typically derived from the analysis narrative or manuscript text
@@ -173,7 +149,7 @@ Input → Method → Finding 三栏并列，每栏标题框（带 icon）+ 条�
 
 ## Pre-Output Checklist (core rules in **top-level** `references/meta_methodology.md` + skill-specific)
 
-- [ ] Core rules passed (fact-based / pseudobulk / search-first / postcheck / checkpoint — see `SKILL.md` Core Rules)
+- [ ] router §Guards 过关（溯源 / pseudobulk / 先复用 / 机检 / checkpoint）
 - [ ] No fake/placeholder data in schematic (pure mechanism, no bars/plots)
 - [ ] Template chosen and params JSON validated (no missing keys — each missing field falls back to a sane default)
 - [ ] Output rendered and opened (non-empty, labels legible, colors from Morlandi palette)
@@ -189,21 +165,6 @@ Input → Method → Finding 三栏并列，每栏标题框（带 icon）+ 条�
 ### Journal vs. Poster
 - **Journal**: Keep default 300 DPI; compact labels.
 - **Poster**: Increase `--dpi` and/or pass longer labels in params for readability at distance.
-
-## Supported Diagram Categories
-
-### Analysis Pipelines
-- Preprocessing / clustering / annotation / DE / CCC / spatial workflows (6 steps single row, >6 two-row snake)
-
-### Biological Pathways
-- Signal transduction cascades (A → B → C with mechanism labels)
-- Positive / negative feedback regulatory loops
-
-### Comparisons
-- Normal vs Disease, Control vs Treatment, before vs after panels
-
-### Graphical Abstracts
-- Three-column Input → Method → Finding summaries for papers / TOC figures
 
 ## When to leave this skill (where to go)
 

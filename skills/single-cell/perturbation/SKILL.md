@@ -3,15 +3,11 @@ name: perturbation
 description: 扰动分析全流程——两条路径：(A) 实测 Perturb-seq 数据分析（Mixscape/pseudobulk DE/pertpy）；(B) 未测扰动的 in silico 预测（Arc State / GEARS/CPA/scGPT 或 GRN-based CellOracle/SCENIC+/scTenifoldKnk）。当用户要做 CRISPR screen 分析、perturbation prediction、gene KO 预测、扰动响应、药物响应预测、Mixscape、GEARS、CellOracle、State、虚拟细胞 (virtual cell) 时触发。
 ---
 
-> **派发子任务自守**：本 skill 若再向下派发任何执行子任务，先把 `references/dispatch_cheatsheet.md` 的相关硬规则（A-E）写进子任务 spec——子智能体看不到本会话上下文，没写进 spec 的规则等于不存在。
-
 ## When NOT to use this skill
 - Only need a single-KO signature without screen design → `single-cell/omicverse-pipeline` (pseudobulk DE + enrichment)
 - Perturbation via RNA-velocity in-silico blockade (RegVelo) → `single-cell/rna-velocity` (`v.regvelo_perturb`)
 - GRN construction only (no perturbation readout) → standalone pySCENIC / GRNBoost2, or scop `RunSCENIC`/`RunGRNBoost2`/`RunscTenifoldKnk`
 - R/Seurat environment → `single-cell/scop` (`RunSCENICPlus` / `RunscTenifoldKnk` for Path B)
-
-> **Iteration reminder (Core Rule 8)**: This pipeline is run in batches. After each perturbation-analysis batch (e.g., Mixscape signature; or pseudobulk DE + enrichment), return to `research-planner` Phase R to review results with the researcher before the next batch. Do not auto-run end-to-end.
 
 # Perturbation Analysis (Measured + Predicted)
 
@@ -48,21 +44,16 @@ de = pt.tl.PyDESeq2.compare_groups(pdata, column='target_gene',
 # Mixscape signature
 ms = pt.tl.Mixscape()
 ms.perturbation_signature(adata, pert_key='target_gene', control='non-targeting')
-# Enrichment (decoupler, NOT pertpy's removed module)
+# Enrichment / TF activity — decoupler 2.x（本机装在 st env 2.2.0；sc env 没有 decoupler）
+# 1.x 的 dc.run_ulm / dc.get_collectri / dc.get_resource / dc.get_ora_df 在 2.x 都不存在：
+#   方法在 dc.mt.*（ulm/mlm/ora/gsea/aucell/consensus…），资源在 dc.op.*（dorothea/collectri/progeny/hallmark/resource）
 import decoupler as dc
-sig_genes = de[(de['adj_p_value']<0.05) & (de['log_fc'].abs()>0.5)]['variable'].tolist()
-# get_ora_df expects the DE DataFrame (genes × FC/p-value), not a bare gene list;
-# pass the DataFrame and restrict the foreground via mask=sig_genes.
-# verify signature against installed decoupler version (meta §6)
-ora = dc.get_ora_df(de, dc.get_resource('MSigDB'), mask=sig_genes,
-    source='geneset', target='genesymbol')
+net = dc.op.dorothea(organism='human', levels=['A', 'B', 'C'])   # TF → target
+dc.mt.ulm(adata, net=net, tmin=5, raw=False)                      # 结果写回 adata（fetal_heart 实测写法）
+# ORA / GSEA：dc.mt.ora / dc.mt.gsea，通路资源 dc.op.resource('MSigDB') / dc.op.hallmark；输入与返回值先看 ?dc.mt.xxx
 ```
 
-**R/Seurat 路径**（scop 0.8.9 未包装 Mixscape，用 Seurat 原生）：
-```r
-# Mixscape via Seurat native (scop 0.8.9 does not wrap Mixscape as of this version)
-srt <- RunMixscape(srt, ...)  # Seurat 原生，非 scop 包装
-```
+**R 路径**：scop 没有包装 Mixscape；本机 Seurat 5.5.1 里 `Seurat::Mixscape` 也未导出（报 not exported）。用前先 `getAnywhere("Mixscape")` 确认入口，或直接用上面 pertpy 的 `Mixscape.perturbation_signature`。
 
 ---
 
@@ -94,8 +85,8 @@ srt <- RunMixscape(srt, ...)  # Seurat 原生，非 scop 包装
 
 | Tool | 机制 | 安装 |
 |---|---|---|
-| **CellOracle** | GRN → 模拟 KO → 向量场偏移 | `pip install celloracle`（Python） |
-| **SCENIC+** | 多组学 GRN → eRegulon KO | scop `RunSCENICPlus` 或 `pip install scenicplus` |
+| **CellOracle** | GRN → 模拟 KO → 向量场偏移 | 独立 `celloracle` env（本机 0.20.0）；scop dev 也有 `RunCellOracle` |
+| **SCENIC+** | 多组学 GRN → eRegulon KO | scop `RunSCENICPlus`（dev 版无 `allow_approximate`）或 `pip install scenicplus` |
 | **scTenifoldKnk** | 随机网络 → KO 排序 | scop `RunscTenifoldKnk`（R） |
 
 ```python
@@ -117,16 +108,17 @@ oracle.simulate_shift(perturb_condition={'GeneX': 0.0})
 - **预测 ≠ 验证**：in silico 结果是假说，不是结论；写 "predicted" / "in silico"
 - **baseline 对比必须**：ML 预测 vs linear model；GRN-KO vs random gene KO
 - **pertpy 1.0 breaking changes**：`PseudobulkDE` → `PseudobulkSpace`；`pt.pl.*` 为空（用 model 自带 plot）
+- **pertpy 1.0.3 Milo 的真实参数**（签名核对）：`Milo().count_nhoods(data, sample_col='sample')`（不是 `sample_key`）；`da_nhoods(mdata, design='~condition', model_contrasts=..., solver='pydeseq2')` 收 **MuData**、没有 `test_nhoods`；结果在 `da_nhoods`，`nhood_size` 不在 `var` 里（按 `X` 列和自算）
+- **资源下载抖动**：decoupler 从 Zenodo 取资源遇 504 会直接抛错（只对 429 重试）——用 curl 把文件下到本地再传路径，不要反复重跑整段分析。
 - **State 红线**：非商业 license（学术可用，论文必引 Adduri et al. Cell 2026）；checkpoint 版本+日期入 analysis_log；输出一律标 "State-predicted (in silico)"
 
 ## 工具
 
 - `scripts/cns_style/ 包` — 出图美学
 - `references/figure_guide.md` — 视觉规格
-- pertpy 1.0+ / decoupler / CellOracle / scop 0.8.9 / arc-state CLI（uv tool，GPU）
+- pertpy 1.0.3 / decoupler 2.2.0（st env）/ CellOracle 0.20.0 / scop / arc-state CLI（uv tool，GPU）
 
 ## When to leave this skill (where to go)
 
-- After perturbation analysis batch — **before downstream** → `single-cell/research-planner` **Phase R** (Review & Re-plan, Core Rule 8): interpret results, discuss with researcher, revise plan
 - Plotting perturbation effects → `visualization/figure-production`
 - Writing Methods/Results → `presentation/manuscript-writing`

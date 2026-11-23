@@ -45,7 +45,7 @@ agree = u.groupby(adata.obs['leiden']).mean()   # ==1 全一致；==3 全分歧
 # ⚠️ 注释器间共享数据库时不计为独立证据（CellTypist+SCSA 同源部分降权）
 ```
 
-### Pseudobulk DE（Core Rule 2 必须）
+### Pseudobulk DE（A2 必须）
 ```python
 # ⭐ 快速探索：ov 封装的条件间 per-cell DE（wilcoxon / memento-de）
 deg_obj = ov.single.DEG(adata, condition='condition',
@@ -68,7 +68,7 @@ deg = ov.bulk.pyDEG(count_df)
 # ⚠️ pyDEG 不接受 groupby/vs/celltype_key 参数——它是底层接口
 # 如需按 condition 对比，用 pyDESeq2 原生 API + design matrix
 
-# ⚠️ 禁止 per-cell Wilcoxon 当 DE 报告（Core Rule 2）
+# ⚠️ 禁止 per-cell Wilcoxon 当 DE 报告（A2）
 # 必须有 ≥3 biological replicates per condition
 ```
 

@@ -7,8 +7,6 @@ allowed-tools: Read Write Edit Bash
 
 # Scientific Slides
 
-> **派发子任务自守**：本 skill 若再向下派发任何执行子任务，先把 `references/dispatch_cheatsheet.md` 的相关硬规则（A-E）写进子任务 spec——子智能体看不到本会话上下文，没写进 spec 的规则等于不存在。
-
 ## When NOT to use this skill
 - Writing paper Methods / Results / figure legend text → use `presentation/manuscript-writing`
 - Standalone publication-grade figure (not a slide) → use `visualization/figure-production`
@@ -21,7 +19,7 @@ This skill generates research presentation slides with **python-pptx** (default)
 **Design philosophy** (drawn from siril9/presentation-skill + anthropics/pptx patterns):
 - **Deck as Code**: `outline.json` is the single source; a script renders `.pptx`; a QA loop verifies layout — no one-off inline python-pptx; edit the source, not the artifact
 - **图为主，文字在备注**：每张幻灯片以**真实分析图为主体**（占内容区 ≥70%）。图的解读（fig legend / take-home / 数据出处 / 统计信息）写在** PowerPoint 备注栏**（speaker notes），不堆在幻灯片页面上。讲解时看备注，观众看图。
-- **图用英文，备注用中文**：幻灯片页面上的标题、图注、坐标轴标签等保持**英文**（与发表级 figure 一致）；备注栏（speaker notes）用**中文**写解读和讲解提示。
+- **图内英文，页面文字按受众，备注中文**：嵌入的分析图内部文字保持**英文**（与发表级 figure 一致，同一张图同时服务投稿和汇报）；幻灯片自身的标题/结论/图注用受众的语言（国内进度汇报用中文，国际会议用英文），用生物学语言、不夹内部代号；备注栏（speaker notes）用**中文**写解读和讲解提示。
 - **图形式多样化**：禁止连续 3+ 张相同图型。一张 PPT 里应该有 UMAP / volcano / heatmap / violin / spatial section / CCC / trajectory 等多种形式。**不要大量使用 bar chart**——比例变化用堆叠柱可以，但连续 3+ 张 bar = 视觉疲劳。
 - **Visual-First**: every slide embeds a real analysis figure (UMAP / volcano / spatial section), not a bullet-list pileup
 - **Research-Backed**: every data figure annotates N / statistical test / threshold (Wilcoxon+FDR / Moran's I) — 写在备注里
@@ -116,51 +114,18 @@ This skill generates research presentation slides with **python-pptx** (default)
 
 ### Step 1: Write outline.json (the single source)
 
+字段：`title` / `preset` / `slides[]`；每页 `variant`（布局）、`title`（结论句）、`arc_role`（hook / design / atlas / finding / mechanism / spatial / sowhat / model / takehome）、`image`（面板文件）、`caption`、`notes`。完整 10 页示例 → `references/outline_example.md`。
+
 ```json
-{
-  "title": "Single-cell + Spatial Transcriptomics Analysis",
-  "subtitle": "OmicVerse + squidpy pipeline",
-  "preset": "cns-bio-light",
-  "slides": [
-    {"variant": "title", "title": "POP 的纤维化机制不明：谁是驱动者？", "subtitle": "Single-cell + Spatial Transcriptomics", "arc_role": "hook"},
-    {"variant": "methods-flow", "title": "10 例配对 scRNA + Visium 多模态设计", "arc_role": "design", "steps": ["QC","Cluster","Annotate","DE","CCC","Spatial"]},
-    {"variant": "figure-hero", "title": "10 cell types; Fibroblast dominant (44%)",
-     "image": "figures/umap_celltype.png",
-     "caption": "Fig 1. UMAP by cell type (N=2700)",
-     "arc_role": "atlas",
-     "notes": "10 个细胞类型，Fibro 占比最高（44%）。UMAP 分群清晰，无明显批次效应。"},
-    {"variant": "figure-dual", "title": "Fibroblast expand 13pp in POP (padj<1e-40)",
-     "image": "figures/prop_normal.png", "caption_left": "Normal",
-     "image2": "figures/prop_pop.png", "caption_right": "POP",
-     "arc_role": "finding",
-     "notes": "Fibro 比例 44%→57%（+13pp），M2 巨噬 +16.7%。"},
-    {"variant": "figure-hero", "title": "Quiescent_1→2/3 rewiring; CXCL12↑",
-     "image": "figures/volcano.png",
-     "caption": "Fig 3. Volcano (Padj<0.05 & |log2FC|>1)",
-     "arc_role": "finding",
-     "notes": "602 个显著差异基因。上调 top: CXCL12, COL1A1, PDGFRB。"},
-    {"variant": "figure-hero", "title": "CXCL12-CXCR4 is the top Fibro→Mac axis",
-     "image": "figures/ccc_heatmap.png",
-     "caption": "Fig 4. CellChat L-R heatmap",
-     "arc_role": "mechanism",
-     "notes": "CXCL12-CXCR4 通讯 score 在 Fibro-Mac 对中最高（0.85），disease 组显著增强。"},
-    {"variant": "figure-dual", "title": "CXCL12+ Fibro and M2 co-localize in fibrotic zones",
-     "image": "figures/spatial_cxcl12.png", "caption_left": "CXCL12",
-     "image2": "figures/spatial_m2.png", "caption_right": "M2 macrophage",
-     "arc_role": "spatial",
-     "notes": "CXCL12+ Fibro 与 M2 巨噬在纤维化区域空间共定位（距离 <50μm，置换检验 p<0.01）。"},
-    {"variant": "bullets", "title": "CXCL12-CXCR4 axis: potential anti-fibrotic target",
-     "arc_role": "sowhat",
-     "bullets": ["Fibro-Mac positive feedback loop", "CXCL12 blockade: testable hypothesis", "Niche-level targeting vs cell-type targeting"]},
-    {"variant": "bullets", "title": "3 key findings",
-     "arc_role": "takehome",
-     "bullets": ["Fibro quiescent rewiring (not myofibroblast)", "CXCL12-CXCR4 connects fibrosis-inflammation", "Spatial niche validates the loop"]}
-  ]
-}
+{"variant": "figure-hero", "arc_role": "atlas",
+ "title": "8 cell types; VIC dominant (35-52%)",
+ "image": "panels/umap_atlas.png",
+ "caption": "Fig 1. UMAP across three timepoints (N=15,000 nuclei)",
+ "notes": "VIC 是最大群，三时点组成变化显著。"}
 ```
 
 > **outline.json 规则**：
-> - 页面内容（title / caption / 轴标签）用**英文**（与发表级 figure 一致）
+> - 嵌入图内部用**英文**；页面的 title / caption 按受众语言（国内汇报用中文）
 > - `notes` 字段用**中文**写解读（take-home + 关键数字 + 讲解提示）
 > - 图形式**多样化**：不要连续 3+ 张相同类型；不要大量用 bar chart
 
@@ -185,7 +150,7 @@ python scripts/validate_presentation.py presentation.pptx
 # 3. Visual review (optional, via subagent): open the .pptx manually, or render PDF thumbnails
 ```
 
-> **USE SUBAGENTS for visual QA** (from anthropics/pptx): reviewing your own code invites confirmation bias — let a subagent check overlap / overflow / contrast with fresh eyes. "If you don't spot any problem at first glance, you aren't looking closely enough."
+> **Visual QA**：只看渲染后的 PNG（`scripts/render_slides.py` → `pdftoppm`），放大到面板级逐页看 overlap / overflow / contrast / 截断，结论要带位置证据。有独立的视觉子代理时可以让它做第一遍（旁观者清），但它的结论会幻觉——必须可定位、可复核；没有可用的视觉子代理就自己看。
 
 > **组合体增补（E1-E6，必守）**：多面板/大 fig deck 施工前读 `references/bigfig_deck_playbook.md`。QA 在此三查之上追加（E5 像素门）：(a) 自写 render 预览器必须真实字号+按框宽换行（否则 caption"截断"是幻影）；(b) 逐页底/右/顶缘深色像素占比扫描 >1% = 文字出界；(c) 视觉门只读渲染后 PNG、要可定位证据；(d) 嵌入 md5 == 源→裁剪→shrink 派生链 md5（E4 内容寻址缓存，防旧版本静默进交付物）。
 
@@ -285,7 +250,7 @@ xelatex beamer_template_conference.tex   # Chinese-safe compile
 - Writing paper Methods / Results / figure legends → the corresponding writer skill
 - Standalone publication-grade figure → `visualization/figure-production`
 - Mechanism / flow diagrams → `visualization/scientific-schematics`
-- After completion, run `python scripts/qa_deck.py presentation.pptx` to verify
+- 交付前跑 `qa_deck.py` + `validate_presentation.py` + `scripts/edge_sweep.py`，再对渲染图做视觉验收
 
 ---
 

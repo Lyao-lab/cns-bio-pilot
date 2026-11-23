@@ -3,8 +3,6 @@ name: deconvolution
 description: Visium 等多细胞 spot 的细胞类型去卷积。基于 OmicVerse V2 的 ov.space.Deconvolution（统一封装 cell2location/Tangram/RCTD/Starfysh/flashdeconv 五法）从 scRNA-seq 参考集推断 spot 细胞构成。当用户要做去卷积、estimate cell type composition、spot 细胞类型比例时触发。
 ---
 
-> **派发子任务自守**：本 skill 若再向下派发任何执行子任务，先把 `references/dispatch_cheatsheet.md` 的相关硬规则（A-E）写进子任务 spec——子智能体看不到本会话上下文，没写进 spec 的规则等于不存在。
-
 ## When NOT to use this skill
 - Spatial data ready for spatial domains/SVG/communication (no cell composition estimation needed) → use `spatial/omicverse-spatial`
 - High-resolution platforms (Xenium/Stereo-seq, already single-cell grade, no deconvolution needed) → use `spatial/multiomics`
@@ -23,7 +21,7 @@ description: Visium 等多细胞 spot 的细胞类型去卷积。基于 OmicVers
 | cell2location | 0.1.5 | ✅ coexists with omicverse (revises earlier "needs separate env" verdict) |
 | scvi-tools | 1.4.2 | ✅ |
 | tangram | 1.0.4 | ✅ |
-| liana / cellrank | 1.7.3 / 2.0.7 | ✅ |
+| liana / cellrank | 1.10.0 / 2.0.7 | ✅ |
 
 > **Important correction** (2026-07): earlier omicverse versions pinned anndata 0.10.x, conflicting with cell2location dependencies. **omicverse ≥2.2 resolves this conflict**; cell2location is directly usable in the `sc` env, **no separate c2l env required**. If your env still reports an anndata conflict, upgrade omicverse to ≥2.2.x.
 
@@ -39,7 +37,7 @@ Source-verified (omicverse; version in `compat.yaml`): `deconvolution(method=...
 | `'Starfysh'` | Starfysh | needs anchor-gene priors | optional | ❌ `pip install starfysh` |
 | `'flashdeconv'` | flashdeconv | fast exploration | — | ✅ |
 
-> **Pre-flight check**: `python -c "import importlib.util as u; print({m: u.find_spec(m) is not None for m in ['cell2location','tangram','starfysh','flashdeconv']})"`. RCTD/SPOTlight/CARD are R — since scop 0.8.9 they are wrapped (`RunRCTD`/`RunSPOTlight`/`RunCARD`); verify scop 0.8.9 is installed in conda `scop_env` (`~/miniforge3/envs/scop_env/bin/Rscript`).
+> **Pre-flight check**: `python -c "import importlib.util as u; print({m: u.find_spec(m) is not None for m in ['cell2location','tangram','starfysh','flashdeconv']})"`. RCTD/SPOTlight/CARD 是 R 包——scop 有包装（`RunRCTD`/`RunSPOTlight`/`RunCARD`，见 `single-cell/scop`；本机 scop_env 里是 0.8.9）。
 
 ```python
 import omicverse as ov
@@ -101,6 +99,8 @@ for ct, markers in marker_genes.items():
 ```
 
 > After finishing, run `scripts/postcheck.py --type deconv <result.h5ad>` (repo root): checks each cell type has a quality-assessment column and whether r is too low.
+>
+> **稀有类型勿信富集倍数**（fetal_heart 实战）：神经元的 q05 "2.3× 富集"与其 marker 表达相关仅 ρ=0.03，Tangram 给的是 0.82×。低丰度类型的 q05 丰度/富集不可靠——先过 marker 共表达（r>0.3）再用第二种方法交叉核对，否则只写"未检出可靠信号"。
 
 ## 4. Visualization (see `visualization/figure-production`)
 
@@ -151,7 +151,7 @@ ref_sig = adata_ref.varm['means_per_cluster_mu_fg']
 
 ## 7. RCTD / SPOTlight (R path)
 
-If you prefer R/spacexr (RCTD's native env): **since scop 0.8.9, RCTD/SPOTlight/CARD/STdeconvolve/CytoSPACE/SpatialDWLS are all wrapped** as `RunRCTD` / `RunSPOTlight` / `RunCARD` / etc. Install standalone `spacexr` only if you need RCTD's low-level API directly:
+If you prefer R/spacexr: scop 包装了 RCTD/SPOTlight/CARD/STdeconvolve/CytoSPACE（`RunRCTD` / `RunSPOTlight` / `RunCARD` / …）；SpatialDWLS 的包装已被上游移除。 Install standalone `spacexr` only if you need RCTD's low-level API directly:
 - RCTD (spacexr): doublet mode detects two cells per spot
 - SPOTlight: NMF-based, old but usable
 - CARD (2022+): R package with spatial prior
@@ -172,10 +172,9 @@ If you prefer R/spacexr (RCTD's native env): **since scop 0.8.9, RCTD/SPOTlight/
 
 ## When to leave this skill (where to go)
 
-- After deconvolution batch — **before downstream** → `single-cell/research-planner` **Phase R** (Review & Re-plan, Core Rule 8): interpret results, discuss with researcher, revise plan
 - Deconvolution result visualization → `spatial/omicverse-spatial` (`ov.pl.plot_spatial`) or `visualization/figure-production`
 - Compose publication-grade figure → `visualization/figure-production`
-- Cross-sample cell-type proportion comparison → standalone `miloR` / `scCODA` / `propeller` (compositional DA — scop `RunProportionTest` is basic; Milo/scCODA/propeller are NOT in scop, install standalone)
+- Cross-sample cell-type proportion comparison → `miloR` / `scCODA` / `propeller`（scop 有 `RunMilo`/`RunscCODA`/`RunPropeller`；`RunProportionTest` 只是基础检验）
 - Write Methods describing the deconvolution workflow → `presentation/manuscript-writing`
 - **After finishing, run `scripts/postcheck.py --type deconv <result.h5ad>` (repo root) to verify the quality-assessment column**
 

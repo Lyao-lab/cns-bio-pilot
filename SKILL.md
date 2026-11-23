@@ -1,33 +1,16 @@
 ---
 name: cns-bio-pilot
 description: 生信分析全流程技能库（空间转录组、单细胞、bulk 组学 + 发表级绘图 + 论文/PPT/网页报告产出）。当用户要做生信分析、处理单细胞/空转/空间组学数据、画发表级图表、写论文/PPT/汇报、构建生物学故事时触发；即使任务只涉及其中一个环节（只画一张图、只做一次差异分析、只写一段 Methods）也应使用本技能。
-compatibility: Requires Python 3.11+ with omicverse/scanpy (conda env 'sc'), scvelo (env 'regvelo'), squidpy (env 'st'), R 4.5.3 with scop 0.8.9. See compat.yaml for version details.
+compatibility: Python 3.11+ (conda envs: 'sc' omicverse 2.3.1 + scanpy/scvi-tools/cell2location/pertpy; 'st' squidpy + decoupler 2.2; 'regvelo' scvelo; 'celloracle'); R 4.5.3 in 'scop_env' (Seurat 5.5.1, scop 0.8.9 local — upstream 0.9.2). Versions live in compat.yaml.
 license: GPL-3.0
 metadata:
-  version: "23.4"
+  version: "24.0"
   author: Lyao-lab
 ---
 
 # CNS Bio-Pilot — Router
 
-Read this file → pick ONE sub-skill → read that sub-skill's SKILL.md → execute (honoring Core Rule 8 batch checkpoints — do not auto-run a pipeline end-to-end). Never load multiple sub-skills at once.
-
-## ⚠️ Dispatch Injection (read before delegating ANY sub-task)
-
-When you delegate any analysis/plotting/API-calling work to a sub-agent (**any sub-agent — regardless of its name/type: worker, researcher, executor, explore, general-purpose, ...**), that sub-agent does NOT load this skill and cannot see this conversation. **Rules not written into the dispatch prompt do not exist for the sub-agent.** (If you execute the work yourself, you already have these rules in context — no injection needed, just follow them.)
-
-**作用域注入（2026-10-10 架构减重）**：禁止 wholesale「遵守 A-E 全部」。规则按适用面分层——**核心九条（A1 诚实溯源 / A2 pseudobulk / A3 counts / A4 校正后禁 DE / A5 checkpoint / A6 step-gate / A7 组成禁卡方 / A8 措辞分级 / A10 台账）全任务适用**；其余按任务类型带：
-
-- **(分析任务)** `读 <skill根目录>/references/dispatch_cheatsheet.md，执行【文首元规则 + §A + §C】（§B/§D/§E 与本任务无关，不适用）；涉注释加 A9、重算旧标签加 A11、ML 加 A12。特别注意：[2-3 条编号]。`
-- **(绘图任务)** `读 ... dispatch_cheatsheet.md，执行【文首元规则 + §B + 核心九条中的 A1/A8/A10 + §C】。特别注意：[如 B1 统一入口 + B8 重叠断言]。`
-- **(组合体：大 fig / deck / PPT)** `读 ... bigfig_deck_playbook.md 遵守 E1-E7（E4 缓存 + E5 像素门 + E7 数字门）；cheatsheet 只取 A10 + §B 的 B1-B3。`
-- **(多 worker 并行)** `读 ... orchestration_playbook.md 遵守 O1-O5（O2 spec 契约 + O3 写者纪律）；cheatsheet 只取 A10 + E4。`
-- **(narrow task ≤30min)** paste the 2-3 relevant rules directly (e.g. `[A2] pseudobulk DE; [A4] 批次校正后禁 DE`)——但 **[A10] 台账必含**
-- **(needs decision table)** `读 <skill根目录>/references/figure_guide.md §0.1 数据→图型决策表`
-
-> §D 系是主 agent 回路规则（Phase R 人门），**原则上不注入子 agent**（cheatsheet §D 头注有子 agent 替代动作）。
-
-`dispatch_cheatsheet.md` condenses the hard rules (A1-A12 / B1-B9 / C1-C4 / D1-D7 / E1-E7) into ~125 lines — single source, 作用域由注入模板选择（不拆文件防计数漂移）；**计数以文件实际编号为准，机检（consistency_check C5）自动对账**。**Skipping injection = the sub-agent will violate rules it never saw.**
+读这个文件 → 选**一个**子 skill → 读它的 SKILL.md → 执行。一次只加载一个子 skill。下面的护栏对所有子 skill 生效，子 skill 不再重复。
 
 ## Quick Route（关键词→子skill 索引，borrowed from Biomni prompt-retriever）
 
@@ -66,14 +49,14 @@ When you delegate any analysis/plotting/API-calling work to a sub-agent (**any s
 | 研究设计 / 规划 / study design | `single-cell/research-planner` |
 
 > **优先级**：平台关键词（高分空转 / Visium HD / Stereo-seq / MERFISH / Slide-seq）命中时一律走 `spatial/multiomics`，其流程内已覆盖 binning 后的聚类/domain 等分析；上表中的 domain / 共定位 / SVG / Ripley 等分析关键词仅对常规分辨率平台（Visium / Xenium）指向 `spatial/omicverse-spatial`。
-> **无命中兜底（越界任务）**：Quick Route 与 Routing Table 均不命中（如 ATAC-seq/ChIP/flow cytometry/宏基因组等本库未覆盖的组学）→ **不加载任何子 skill**，仅以 Core Rules（0-10）+ 用户指令直接执行，并在台账注明「无子 skill 覆盖」；不硬选近似子 skill。复合任务（一句话含分析+绘图+交付）走串行链：分析 skill → Core Rule 8 人门 → `figure-production` → Core Rule 10 交付 skill，逐段交接而非一次全派。
+> **无命中兜底（越界任务）**：Quick Route 与 Routing Table 均不命中（如 ATAC-seq/ChIP/flow cytometry/宏基因组等本库未覆盖的组学）→ **不加载任何子 skill**，仅以 §Guards + 用户指令直接执行，并在台账注明「无子 skill 覆盖」；不硬选近似子 skill。复合任务（一句话含分析+绘图+交付）走串行链：分析 skill → 批次复盘（D1）→ `figure-production` → 交付 skill（E6），逐段交接而非一次全派。
 
 ## Routing Table
 
 | Task | Sub-skill | Engine |
 |---|---|---|
 | scRNA-seq full pipeline (QC→cluster→annotate→DE→CCC→trajectory) | `single-cell/omicverse-pipeline` | omicverse (Python) |
-| R/Seurat pipeline or scop-wrapped tools (133 Run\* verbs) | `single-cell/scop` | scop (R) |
+| R/Seurat pipeline or scop-wrapped tools (146 Run\* verbs in scop 0.9.2/dev) | `single-cell/scop` | scop (R) |
 | RNA velocity / fate inference | `single-cell/rna-velocity` | omicverse + scvelo |
 | Perturbation (measured Perturb-seq OR in silico prediction) | `single-cell/perturbation` | pertpy / CellOracle / scop / Arc State (arc-state CLI) |
 | Study design / research planning (pre-analysis) | `single-cell/research-planner` | zero-code methodology |
@@ -92,79 +75,71 @@ When you delegate any analysis/plotting/API-calling work to a sub-agent (**any s
 
 ## Environments
 
-| Env | Contents | Activate |
+用绝对路径调用解释器（不要 `conda activate`，避免污染 base）。版本事实以 `compat.yaml` 为唯一来源。
+
+| Env | 里有什么 | 调用 |
 |---|---|---|
-| `sc` | omicverse (see `compat.yaml`) + scanpy + scvi + spatialdata + pertpy + squidpy 1.8.2 + tangram-sc 1.0.4 | `conda activate sc` |
-| `st` | squidpy 1.8.2 + decoupler 2.2.0 | `conda activate st` |
-| `regvelo` | scvelo 0.3.4（原生 scvelo/RegVelo 引擎；sc env 无 scvelo——2026-09-21 实测） | `conda activate regvelo` |
-| `scop_env` (conda) | R 4.5.3 + scop 0.8.9 + Seurat | `~/miniforge3/envs/scop_env/bin/Rscript` |
-| `state` (uv tool) | Arc State 扰动预测 CLI（PyTorch；独立环境，GPU；版本见 compat.yaml `arc-state`） | `uv tool install arc-state` |
+| `sc` | omicverse 2.3.1、scanpy 1.11.5、scvi-tools 1.4.2、cell2location 0.1.5、tangram 1.0.4、LIANA、pertpy 1.0.3、squidpy 1.8.2、pyscenic 0.12.1、cns_style 绘图包 | `~/miniforge3/envs/sc/bin/python` |
+| `st` | squidpy 1.8.2、decoupler 2.2.0、anndata 0.12.19（sc 里没有 decoupler） | `~/miniforge3/envs/st/bin/python` |
+| `regvelo` | scvelo 0.3.4（sc 里没有 scvelo） | `~/miniforge3/envs/regvelo/bin/python` |
+| `celloracle` | CellOracle 0.20.0 | `~/miniforge3/envs/celloracle/bin/python` |
+| `scop_env` | R 4.5.3、Seurat 5.5.1、scop 0.8.9（上游 0.9.2）、miloR、edgeR、NicheNet | `~/miniforge3/envs/scop_env/bin/Rscript` |
+| `wgcna_env` | R 4.5.2：WGCNA 1.74、hdWGCNA 0.4.12、Mfuzz 2.62.0（Seurat 5.5.1 作容器） | `~/miniforge3/envs/wgcna_env/bin/Rscript` |
+| `state` (uv tool) | Arc State 扰动预测 CLI（独立环境，GPU） | `uv tool install arc-state` |
 
-Package versions: **`compat.yaml`** (single source of truth). After any upgrade: `python scripts/api_check.py --diff`.
+装包或升级后：`python scripts/api_check.py --diff`（omicverse/pertpy）与 `Rscript scripts/scop_api_check.R`（scop，含形参名）。
 
-## Core Rules (stated once — sub-skills do not repeat these)
+## Guards（护栏：违反 = 结果错。编号对应 `references/dispatch_cheatsheet.md`）
 
-0. **判断优先于流程（Rule 0）**——本 skill 的规则是**护栏不是剧本**：守不变量、给出理由，方案随数据而变。
-   - **护栏（非协商，违反=出错）**：全集见 `references/guards_vs_guides.md` §2 的 **G1-G10**（诚实溯源 / pseudobulk DE / counts 先行 / 校正后禁 DE / 组成禁卡方 / 口径声明+版本切换 / notebook 台账 / 机检门 / 数字门 / ML 泄漏隔离）。
-   - **自适应（数据/证据驱动，按需偏离但说明理由）**：选哪个方法、跑几个批次、面板怎么排、故事怎么组织——`analysis_flow.md` / `figure_guide` / `paper_paradigms` / `spatial_frontiers_2026` 是**决策参考不是模板**。
-   - **偏离纪律**：护栏不可绕；自适应项可偏离但必须在分析日志注明「偏了哪条、为什么（数据证据）」。
-   - **遇到冲突/新情况**：护栏之间冲突或规则未覆盖时，优先级 = 用户指令 > 数据证据 > 护栏；把冲突写进台账，不静默二选一。
-1. **Fact-based; ask when unsure; never fabricate.** Every number/dataset/accession/API must have a source. Missing info → `[AUTHOR TO SPECIFY]`.
-2. **Pseudobulk for single-cell DE.** Per-cell Wilcoxon inflates false positives. Aggregate by sample×celltype → DESeq2/edgeR.
-3. **Search before implementing — 先查已执行产物（RULE ZERO），再查轮子，最后才自写。** ①执行任何分析前，先扫项目内已有产物：`analysis/` 下 h5ad/csv/`*_executed.ipynb`、`INDEX.md`、checkpoints——命中则**直接引用不复算**（重跑会产生与已归档答案不同的数字，且慢 5-10 倍；口径以归档表为准，E7）；②新分析按 omicverse/scop wrapper → standalone package → R/Bioconductor → adapt → from-scratch 顺序找现成实现；GEO → GEOparse；③**加载任何主数据前先跑 `scripts/data_sanity.py <path>`**（分析前坏数据/诱饵门：常数矩阵/错物种/FASTQ N% 超标/metadata 错配——FAIL 必须停下修数据，禁"绕过去"）。
-4. **Postcheck is mandatory** *(automated, per-analysis)*. After any quantitative analysis (DE/deconvolution/CCC/composition), run `python scripts/postcheck.py`. FAIL must be resolved before proceeding. **Acceptance gate**: when the main agent accepts a bioinformatics deliverable from **any executor** (a sub-agent of any name, or a result it produced itself), it must confirm the matching machine-check has run and PASSED — `postcheck.py` after DE/deconv/CCC/composition; `qa_deck.py` + `validate_presentation.py` after PPT; `api_check.py --diff` after package upgrades. If the executor did not attach machine-check output, the main agent re-runs it before accepting. For the full rule set that executors must follow, see `references/dispatch_cheatsheet.md` (condensed hard rules A1-A11 / B1-B9 / C1-C4 / D1-D6 / E1-E7) — inject it into dispatch prompts per the ⚠️ Dispatch Injection section at the top of this file.
-5. **Save checkpoints.** After each major step (QC/cluster/annotation/DE), save `adata.write_h5ad('checkpoints/XX_step.h5ad')`. Upstream changes → re-run from last valid checkpoint.
-6. **Runtime API self-adaptation.** Do NOT trust hardcoded version numbers or assume API signatures. Before calling any ov.*/pt.*/sc.* function for the first time, verify with `inspect.signature(func)`. Run `python scripts/api_check.py --diff` after any package upgrade.
-7. **Step-gate + hypothesis ledger** *(agent self-check, per-step)*. Every analysis follows meta_methodology §7 (step-gate sanity checks after each step) and §8 (hypothesis ledger + provenance + conclusion grading).
-   > *Rationale*: The planner-verifier dual loop is the proven-optimal pattern for bioinformatics agents (K-Dense Analyst outperforms single-model by 6 points on BixBench via per-step verification).
-8. **Result-driven iteration** *(human gate, per-batch)*. Biology is evidence-driven, NOT linear like software. After each analysis batch: review results → **discuss direction with researcher** → revise plan → next batch. Pause for researcher input on decisions that need human judgment (cell-type naming, which signal to chase, threshold calibration). Full procedure: `research-planner` Phase R. **Autopilot exception**: if the user explicitly authorizes "just run it through, don't stop at every step", agent may merge batches into a continuous run, but MUST do one full Phase R review (R1 ledger update + R2 decision-point retro) before final delivery, and record the authorization in `analysis_log.md`.
-   > *Rationale*: A pipeline that auto-runs QC→cluster→DE→CCC→figures without pausing to interpret results produces data dredging, not science. But a rule that ignores real usage ("跑完别停") gets silently bypassed — the autopilot exception keeps the ledger alive while respecting user autonomy.
-9. **Notebook is the code ledger** *(one .ipynb per task — mandatory in BOTH execution modes)*. Analysis and plotting code lives in Jupyter notebooks (.ipynb), one task per notebook (`notebooks/NN_task.ipynb`, created at task start — before writing any code). Structure: Cell 1 = shared setup (imports + `set_cns_style` + load data, run once); subsequent cells = one logical step each (one QC step, one panel, one DE round). Two execution modes, same persistence duty:
-   - **Kernel mode** (Jupyter kernel available): run cells in the notebook; re-run only the cell you change — data stays in memory across cells. `save_panel` auto-displays figures in notebook output (`show=None` detects Jupyter → figure shows in cell + PDF saved to disk).
-   - **CLI mode** (no Jupyter kernel — the default for sub-agents): execute each step as a temp script, then immediately append the exact executed code + stdout + key figures into the task notebook: `python scripts/nb_log.py <nb> -t "step" -c step.py -o step.log -f panels/X.png` (auto-creates the notebook; embeds figures as cell outputs). CLI changes the execution path, NOT the persistence duty — **code that never lands in the .ipynb counts as not run** (irreproducible). Figures in CLI mode save double format via `save_panel(fig, name, fmt='png+pdf')` — PNG for self-inspection (Read it before the next panel) + PDF for vector delivery.
-   Checkpoints (Rule 5) and `analysis_log` (meta §8b) are the data/provenance layer; the notebook is the code/workflow layer — both layers are mandatory.
-   > *Rationale*: Agents without a Jupyter kernel used to treat "CLI fallback" as license to leave code in ephemeral scripts — analysis ran, figures existed, but nothing reproducible remained. Making the notebook a code ledger (append-after-execute, 1 command per step) closes the loophole.
+方法选择——哪种聚类、哪个通讯工具、图怎么排、分几批跑——**不是护栏**，是判断：查决策表，命中即用，不中就按数据推理，偏离时在日志里写理由。冲突与破例怎么处理见 `references/guards_vs_guides.md`。
 
-   > **判断优先（Rule 0 的具体化）**：台账的形式可随任务规模缩放——探索性试跑/一次性小图的代码也建议随手 `nb_log.py` 一行登记（成本一行命令）；正式任务 notebook 必须逐步落账。Kernel mode 下若已在 notebook 内直接执行且 save_panel 自动显示输出，`nb_log.py` 不必重复登记同一段（同一段落账两次无收益）。
-10. **Deliverable gate** *(mandatory, post-convergence)*. When the analysis story converges (Phase R loop done + researcher agrees, Rule 8), the agent MUST produce at least one deliverable package — not just leave figures on disk. Default outputs: PPT (`scientific-slides`, for meeting/defense) or HTML report (`web-report`, for online sharing — no PowerPoint needed to view). Choose based on audience: lab meeting → PPT; remote collaborator → HTML; both if the user wants. The deliverable embeds real figures + key findings (with source labels per meta_methodology §8c: `[实测+文献]/[实测]/[推断]/[文献]`) + hypothesis ledger + method/reproducibility info. **Skipping this = analysis done but nothing delivered.**
+### 证据的单位
 
-## Key Files（四层按需取用；入口导航=grep `references/route_index.md`）
+- **[A2] 统计单位是生物学样本（供体/切片），不是细胞或 bin。** 单细胞 DE 走 pseudobulk；相关、差异丰度、扰动评分同理——细胞级检验的 n 是假的（实战：per-cell ρ=−0.126，P<1e-3；供体级 −0.27，n.s.）。机检：postcheck D4/C1。
+- **[A19] 每个产物写明 N（供体/细胞/切片分开数），并在 join、filter、取交集之后核对样本集合。** 静默丢供体是最常见的假象来源（实战：15 供体的热图只剩 8 个；"每窗 3 供体"实为 3/2/4/1/5）。机检：自觉（建议 assert）+ `references/deep_review_protocol.md`。
+- **[A13] 空间每阶段单切片 = 描述性（n=1），bin 之间不独立。** 不做组间推断；要区间用空间块 bootstrap，要比较用供体级置换（`references/analysis/robustness_recipes.md` R1/R2）。措辞按 `references/analysis/stats_convention.md` 三层口径。
+- **[A14] 共享协变量（孕周/年龄/批次/测序深度）会制造相关。** 解释共变之前先做偏相关、分层或回归校正，并配一个"本不该有信号"的负对照伙伴（实战：ρ=0.51 校正后≈0，且残差与对照细胞类型共享）。
+- **[A15] "区域"先验明身份。** 在原生坐标 + 正交影像（ssDNA/H&E/DAPI）上确认掩膜真的盖住目标解剖，再做任何区域统计；聚类、反卷积、阈值得到的掩膜不是解剖真值（实战："瓣膜"放大图实为心房壁，3 次撤回）。去卷积丰度 ≠ 细胞存在，稀疏信号要配 marker 共表达核对。
 
-**派发时（主 agent 给子 agent 配规则/契约）**
-| File | When |
+### 数字是真的
+
+- **[A1] 每个数字/数据集/accession/API 有来源**，缺失标 `[AUTHOR TO SPECIFY]`。图注、备注、正文里的数字只从依据表读（一个 runner 产出一张表，全链引用），不从对话记忆或旧 deck 转抄。机检：postcheck F1、`references/deep_review_protocol.md` §1–2。
+- **[A16] 展示的量 = 检验的量。** 面板画的是哪个指标、哪种聚合、多大的 N，检验就得是同一个；为了展示做的变换（z-score、归一）在图注里说明（实战：热图画靶基因均值而检验用 AUCell 活性；ρ=0.80/0.17 被错标成跨模态一致）。
+- **[A17/A18] 多重校正族 = 实际检验的全部假设数，开跑前写明。** 校正后仍显著才叫"显著"；头条关联要过负对照（对照伙伴细胞、标签置换、对照 KO）——对照也"显著"就降级。机检：postcheck D1/D2。
+
+### 可复现、已验证
+
+- **[A3/A4/A5] counts 层在 QC 前留存；批次校正后的嵌入只用于聚类/可视化/差异丰度，不做 DE。** 上游一变（重注释、重聚类、换掩膜、换口径），下游全部重算，不沿用旧表旧图。机检：postcheck A1/D3。
+- **[§0] 复用的边界：** 先查项目里已有的产物（h5ad、表、notebook、INDEX），命中就引用不重算——重跑会得到与归档答案不同的数字；加载主数据前跑 `scripts/data_sanity.py`（常数矩阵、错物种、元数据错配）。
+- **[C1–C3] 易变 API 先验签名。** ov.*、pt.*、scop 包装层的参数名随版本变；首次调用前 `inspect.signature(func)` / `?fn`，升级后跑两个 api_check。被 `...` 或 `**kwargs` 吞掉的参数是静默错误。
+- **[元规则①] 每类交付物交付前过对应机检，FAIL 先修。** DE/去卷积/通讯/组成 → `scripts/postcheck.py`；PPT → `skills/presentation/scientific-slides/scripts/qa_deck.py` + `validate_presentation.py` + `scripts/edge_sweep.py`；大 fig → `scripts/deck_gate.py`；代码台账 → notebook 里确有各步 code cell。
+
+### 措辞
+
+- **[A8] 关联 ≠ 因果。** 通讯、轨迹、niche、反卷积都是推断：写 "associated with"，不写 "regulates / drives"；结论按 `references/meta_methodology.md` §8c 四级标来源。给用户看的文字用生物学语言，不夹内部代号和黑话（"口径"、"在硅扰动"、面板编号）。机检：postcheck L1/L2。
+
+## 节奏与台账（随任务规模缩放）
+
+- **每步之后看结果**：QC 分布、marker 是否只在该在的地方、DEG 里有没有 housekeeping、通讯方向对不对——对了再走下一步。
+- **每个分析批次结束**，把"看到了什么 + 下一步的决策点"交给研究者再继续。用户明确说"跑完别停"时可以连跑，但交付前做一次完整复盘，并把授权记进日志。
+- **一个任务一个 notebook**（`~/code/<项目>/<日期>_<任务>/`），一步一个 cell。没有 Jupyter 内核时，每步跑完立刻 `python scripts/nb_log.py <nb> -t "步骤" -c step.py -o step.log` 落账（R 代码加 `--kernel r`）。探索性试跑也建议顺手登记——没落账的代码等于没跑。关键步骤存 checkpoint。
+- **故事收敛后至少交付一个成品**：PPT（`presentation/scientific-slides`）或 HTML 报告（`presentation/web-report`），带真实图、结论分级、方法与版本信息。
+
+## 派发子任务
+
+子 agent 看不到本会话，没写进 spec 的规则对它不存在。每个子任务 spec 写清：(1) 目标与产物路径；(2) 冻结输入（以此为准，不重算上游）；(3) 验收机检与 FAIL 处置；(4) 规则——`读 references/dispatch_cheatsheet.md，执行【文首元规则 + §A + §C】`（绘图任务换 §B；大 fig/PPT 组合体读 `references/bigfig_deck_playbook.md`），并点名 2–3 条与本任务最相关的护栏。并行派发先读 `references/orchestration_playbook.md`。
+
+## Key Files（按需取用；入口导航 = grep `references/route_index.md`）
+
+| 需要 | 看哪里 |
 |---|---|
-| `references/dispatch_cheatsheet.md` | 每次派发——按 Dispatch Injection 作用域选节 |
-| `references/bigfig_deck_playbook.md` | 组合体任务（E 系执行体+踩坑清单） |
-| `references/orchestration_playbook.md` | 多 worker 并行（O1-O5） |
-
-**分析/绘图执行时**
-| File | When |
-|---|---|
-| `references/analysis/templates/` | 分析代码唯一拷贝源（setup/sc_basic/sc_annotation/sc_downstream/spatial/bulk） |
-| `references/analysis/decision_guide.md` | 生物学问题→方法决策表 + 反模式黑名单 |
-| `references/analysis/analysis_flow.md` | 每步结果怎么解读→下一步走哪 |
-| `references/plotting_reference.md` / `references/figure_guide.md` | 绘图代码模板 / 视觉规格+图型决策表（§0.1） |
-| `scripts/cns_style/` | plot_* 统一入口（52+，from cns_style import *） |
-| `references/analysis/stats_convention.md` | 显著性三层口径与词汇表（唯一出处） |
-| `references/meta_methodology.md` | 每步自查 8 原则 + 假设台账 |
-| `references/omicverse_guide.md` / `compat.yaml` | ov.* API 速查 / 版本唯一源 |
-| `scripts/postcheck.py` / `scripts/data_sanity.py` | 分析后机检 / 分析前数据门 |
-| `scripts/nb_log.py` | CLI 台账 + `--obs` 结构化观测 jsonl |
-| `scripts/api_check.py` / `scripts/scop_api_check.R` | 装包/升级后 |
-
-**交稿时（定稿/外发/投稿前）**
-| File | When |
-|---|---|
-| `references/deep_review_protocol.md` | 定稿与外发前必跑（数字门五步审查） |
-| `references/analysis/robustness_recipes.md` | 审稿加固（R1-R6 配方） |
-| `references/figure_templates.md` + `references/analysis/paper_paradigms.md` | 主图组织顺序 / 高分范式（时效文件，见 freshness） |
-
-**维护 skill 本身时（季度/改文件后）**
-| File | When |
-|---|---|
-| `evals/check_all.py` | 改任何文件后一键跑全部门检（lint+consistency+freshness+desc） |
-| `evals/`（route/trigger 用例 + `sync_prompts.py`） | 改路由/触发后：先 sync 再评测 |
-| `references/pitfall_inbox.md` | 踩坑一行回流 + 季度 triage（D7） |
-| `references/guards_vs_guides.md` | 护栏 vs 指南裁决细则（操作性内容已内嵌 Rule 0；**冲突/破例时再读全文**） |
-| `SKILL_CARD.md` / `BENCHMARK.md` | 能力/风险声明与成熟度 / 评测记录 |
-
+| 分析决策与流程 | `references/analysis/decision_guide.md`（问题→方法）、`references/analysis/analysis_flow.md`（结果→下一步）、`references/analysis/paper_paradigms.md`（高分文章的分析主干） |
+| 分析代码模板 | `references/analysis/templates/`（setup / sc_basic / sc_annotation / sc_downstream / spatial / bulk / sc_perturbation_state）与索引 `references/analysis_reference.md` |
+| API 速查 | `references/omicverse_guide.md`、`skills/single-cell/scop/references/run_verbs_reference.md`、`compat.yaml` |
+| 绘图 | `references/plotting_reference.md`（代码）、`references/figure_guide.md`（视觉规格 + 图型决策表）、`references/tool_registry.md`（cns_style plot_* 索引）、`scripts/cns_style/` |
+| 故事与主图组织 | `references/story_builder.md`、`references/discovery_miner.md`、`references/figure_templates.md`、`references/domain_exemplars.md`、`references/presentation_conventions.md` |
+| 稳健性与审查 | `references/analysis/robustness_recipes.md`、`references/deep_review_protocol.md`、`references/analysis/stats_convention.md` |
+| 空转选型与前沿 | `references/spatial_frontiers_2026.md` |
+| 派发与组合体 | `references/dispatch_cheatsheet.md`、`references/orchestration_playbook.md`、`references/bigfig_deck_playbook.md` |
+| 机检脚本 | `scripts/postcheck.py`、`scripts/data_sanity.py`、`scripts/nb_log.py`、`scripts/api_check.py`、`scripts/scop_api_check.R`、`scripts/edge_sweep.py`、`scripts/deck_gate.py` |
+| 维护 skill 本身 | `evals/check_all.py`（改任何文件后跑：lint + consistency + freshness）、`references/pitfall_inbox.md`（踩坑一行回流）、`SKILL_CARD.md` / `BENCHMARK.md` |

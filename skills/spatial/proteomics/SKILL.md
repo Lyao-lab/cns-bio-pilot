@@ -18,6 +18,8 @@ Verify installed versions match before running: `pip show <pkg>` / `help(func)` 
 
 # Spatial Proteomics Analysis
 
+> 规则、证据与机检：`references/rules.md`（skill 根目录下）；本文件只写工具流程与工具专属的坑。
+
 **"Analyze my CODEX/IMC spatial proteomics data"** → Process multiplexed imaging data including cell segmentation, protein phenotyping, spatial neighborhood analysis, and protein colocalization scoring.
 - Python: `scimap.tl.phenotype_cells()`, `squidpy.gr.nhood_enrichment()`
 

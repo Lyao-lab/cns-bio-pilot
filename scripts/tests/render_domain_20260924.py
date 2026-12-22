@@ -3,7 +3,7 @@
 
 运行：PYTHONPATH=<skill>/scripts python scripts/tests/render_domain_20260924.py
 输出：scripts/tests/renders_20260924/T1-T4*.png（视觉回归基线，.gitignore 定向豁免）
-来源：15 领域 506 篇 CNS 文献调研回灌（references/figure_templates.md §5）。
+来源：15 领域 506 篇 CNS 文献调研回灌（选型结论见 references/figure_guide.md §0 与 §6）。
 """
 import sys
 import pathlib

@@ -44,14 +44,14 @@ ROUTE_TEMPLATE = """你是 cns-bio-pilot 的路由器。阅读下面的路由规
 
 # 输出要求（严格遵守）
 - 执行型请求：只输出一行，选中的子 skill ID，必须从下方列表中原样选择
-- 知识查询型请求（只命中下方规则里 \`ref:\` 开头的行）：只输出该行右端的目标文档路径（如 references/figure_templates.md）
+- 知识查询型请求（只命中下方「知识查询型路由全表」的行）：只输出该行右端的目标文档路径（如 references/figure_guide.md）
 - 与下方所有行都无关：输出 NONE
 - 不要输出任何解释、标点或多余字符
 
 # 可选子 skill ID
 {skill_list}
 
-# 路由规则（摘自 SKILL.md 的 Quick Route 与 Routing Table 原文）
+# 路由规则（摘自 SKILL.md 的 Route 表原文）
 {sections}
 
 用户请求：{{utterance}}
@@ -83,12 +83,12 @@ def main() -> int:
         sys.exit("frontmatter 缺少 description")
 
     sec = re.search(
-        r"^(## Quick Route.*?)(?=^## Environments)", text, re.S | re.M
+        r"^(## Route.*?)(?=^## Environments)", text, re.S | re.M
     )
     if not sec:
-        sys.exit("未找到 Quick Route 段落，SKILL.md 结构可能已变化")
+        sys.exit("未找到 ## Route 段落，SKILL.md 结构可能已变化")
     sections = sec.group(1).strip()
-    # 2026-10-10：router 瘦身后知识查询型 ref: 行外置于 route_index.md——评测 prompt 并入该全表，
+    # 知识查询型路由全表在 route_index.md——评测 prompt 并入该表，
     # 保证知识查询型路由（R31/R34-R38 类用例）在评测中仍可判
     ri = SKILL.parent / "references" / "route_index.md"
     if ri.exists():

@@ -11,6 +11,7 @@ cns-bio-pilot api_check — API 实存性自检
     python scripts/api_check.py                    # 扫描 skill 文档 + 验证 omicverse
     python scripts/api_check.py --skill-dir /path/to/cns-bio-pilot
     python scripts/api_check.py --package omicverse
+    python scripts/api_check.py --kwargs         # 关键字参数级自检（实参 vs 真实签名）
     python scripts/api_check.py --help
 
 工作流：
@@ -24,9 +25,9 @@ cns-bio-pilot api_check — API 实存性自检
   - 白名单管理"故意不存在的负结果"（如 ov.pl.add_labels 文档里标注为不存在）
   - 每条 FAIL 给修复建议（用 dir() 找最接近的真实 API）
 
-退出码：0 = 全部通过；1 = 有 FAIL（缺失 API）
+退出码：0 = 全部通过；1 = 有 FAIL（缺失 API / 实参签名不符）
 """
-import argparse, os, re, sys, importlib, inspect
+import argparse, ast, os, re, sys, importlib, inspect
 
 # ============================================================
 # 已知"故意不存在的负结果 API"白名单
@@ -43,8 +44,9 @@ NEGATIVE_RESULT_WHITELIST = {
     "ov.space.read_visium_hd": "documented as non-existent (reader is ov.io.read_visium_hd)",
     "ov.pl.xxx": "placeholder token in prose, not an API call",
     "ov.pl.hist": "stale shorthand quoted in pitfall_inbox as non-existent (real: ov.pl.histplot)",
-    "ov.utils.to_memory": "omicverse 2.4+ only (documented with a [2.4+] tag; not in local 2.3.1)",
     "ov.io.read_": "extraction artifact (read_visium_hd truncated by regex)",
+    "ov.pp.scdblfinder": "documented as non-existent in 2.5.0 (doublets go through ov.pp.qc(doublets_method='scdblfinder'))",
+    "ov.single.pyDEG": "documented as non-existent (real: ov.bulk.pyDEG)",
     "ov.pp.spatial_neighbors": "documented as moved to ov.space.spatial_neighbors",
     "ov.space.BANKSY": "documented as standalone (not wrapped in ov.space)",
     "ov.space.BINARY": "documented as standalone (not wrapped in ov.space)",
@@ -129,6 +131,167 @@ def find_similar(obj, missing_attr, mod_path):
         return candidates[:5]
     except Exception:
         return []
+
+
+# ============================================================
+# --kwargs：关键字参数级自检
+# 存在性检查只保证 ov.pp.qc 这个名字在；这里把文档里每个 python 代码块的
+# ov.* / pt.* 调用按真实签名核对：未知关键字、必填参数缺失、位置参数超量。
+# 形参带 **kwargs 的函数只能标 UNVERIFIED——那正是 mt_thresh= / method=
+# 被静默吞掉的一类，必须靠真跑确认。
+# ============================================================
+_PY_FENCE = re.compile(r"^```(?:python|py|python3)[ \t]*\r?\n(.*?)^```", re.S | re.M)
+_MAGIC_LINE = re.compile(r"^\s*(?:!|%)")  # IPython !shell / %magic lines
+
+
+def _iter_code(skill_dir):
+    """yield (relpath, first_lineno, code)：.md 里的 python 代码块 + 全部 .py"""
+    for root, dirs, files in os.walk(skill_dir):
+        dirs[:] = sorted(d for d in dirs if d != ".git")
+        for fn in sorted(files):
+            fp = os.path.join(root, fn)
+            rel = os.path.relpath(fp, skill_dir)
+            try:
+                with open(fp, encoding="utf-8") as f:
+                    text = f.read()
+            except Exception:
+                continue
+            if fn.endswith(".md"):
+                for m in _PY_FENCE.finditer(text):
+                    yield rel, text[:m.start(1)].count("\n") + 1, m.group(1)
+            elif fn.endswith(".py"):
+                yield rel, 1, text
+
+
+def _dotted(node, roots):
+    """Attribute 链 → 'ov.pp.qc'；根不是 ov/pt 时返回 None"""
+    parts = []
+    while isinstance(node, ast.Attribute):
+        parts.append(node.attr)
+        node = node.value
+    if isinstance(node, ast.Name) and node.id in roots:
+        parts.append(node.id)
+        return ".".join(reversed(parts))
+    return None
+
+
+def _signature_of(obj):
+    """函数 / 方法 / 类（取 __init__）的签名；类上取到的函数去掉 self。拿不到返回 None"""
+    try:
+        if inspect.isclass(obj):
+            if getattr(obj, "__init__", None) is object.__init__:
+                return None
+            return inspect.signature(obj)
+        sig = inspect.signature(obj)
+        params = list(sig.parameters.values())
+        if params and params[0].name in ("self", "cls") and not inspect.ismethod(obj):
+            sig = sig.replace(parameters=params[1:])
+        if all(p.kind in (p.VAR_POSITIONAL, p.VAR_KEYWORD) for p in sig.parameters.values()):
+            return None  # 裸包装 (*args, **kwargs)，没有可用签名
+        return sig
+    except (TypeError, ValueError):
+        return None
+
+
+def _check_one_call(sig, n_pos, kw_names, has_star):
+    """返回 (errors, unverifiable)"""
+    params = list(sig.parameters.values())
+    positional = [p for p in params if p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)]
+    has_var_pos = any(p.kind is p.VAR_POSITIONAL for p in params)
+    has_var_kw = any(p.kind is p.VAR_KEYWORD for p in params)
+    accepted = {p.name for p in params if p.kind in (p.POSITIONAL_OR_KEYWORD, p.KEYWORD_ONLY)}
+    errors, unverifiable = [], []
+    if not has_star and not has_var_pos and n_pos > len(positional):
+        errors.append(f"{n_pos} positional args but signature takes {len(positional)}")
+    unknown = [k for k in kw_names if k not in accepted]
+    if unknown:
+        (unverifiable if has_var_kw else errors).append(f"unknown kwarg {unknown}")
+    # **kwargs 只收多余关键字，填不了具名必填参数——所以这里不看 has_var_kw
+    if not has_star:
+        missing = [p.name for p in params if p.default is p.empty
+                   and p.kind is p.KEYWORD_ONLY and p.name not in kw_names]
+        if not has_var_pos:
+            missing += [p.name for p in positional[n_pos:]
+                        if p.default is p.empty and p.name not in kw_names]
+        if missing:
+            errors.append(f"missing required {missing}")
+    return errors, unverifiable
+
+
+def check_kwargs(skill_dir, package="omicverse"):
+    """--kwargs 模式：AST 解析文档里的 python 代码，按真实签名核对每个调用的实参"""
+    pkg_info = PACKAGE_MAP[package]
+    try:
+        mod = importlib.import_module(pkg_info["import"])
+    except ImportError as e:
+        print(f"❌ 无法 import {package}: {e}")
+        return 1
+    prefix = pkg_info["prefix"]
+    roots = {prefix: package}
+    print(f"=== {package} {getattr(mod, '__version__', '?')} 关键字参数自检 ===")
+    print(f"skill 目录: {skill_dir}\n")
+
+    n_units = n_calls = n_nosig = 0
+    findings = []  # (relpath, lineno, target, kind, msg)
+    for rel, first, code in _iter_code(skill_dir):
+        # IPython 魔法行换成等行数的占位，保证行号对得上
+        code = "\n".join("pass" if _MAGIC_LINE.match(l) else l for l in code.split("\n"))
+        try:
+            tree = ast.parse(code)
+        except SyntaxError:
+            continue
+        n_units += 1
+        # 同一代码单元里 var = ov.x.Y(...) → var.method() 可按类解析
+        var_class = {}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Assign) and isinstance(node.value, ast.Call):
+                tgt = _dotted(node.value.func, roots)
+                for name in node.targets:
+                    if tgt and isinstance(name, ast.Name):
+                        var_class[name.id] = tgt
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            target = _dotted(node.func, roots)
+            if target is None:
+                func = node.func
+                if isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name) \
+                        and func.value.id in var_class:
+                    target = f"{var_class[func.value.id]}.{func.attr}"
+                else:
+                    continue
+            if any(target == w or target.startswith(w + ".") for w in NEGATIVE_RESULT_WHITELIST):
+                continue
+            obj, _err = resolve_api(mod, target, prefix)
+            n_calls += 1
+            sig = _signature_of(obj) if obj is not None else None
+            if sig is None:
+                n_nosig += 1
+                continue
+            kw_names = [k.arg for k in node.keywords if k.arg is not None]
+            has_star = any(k.arg is None for k in node.keywords)
+            errors, unverifiable = _check_one_call(sig, len(node.args), kw_names, has_star)
+            lineno = first + node.lineno - 1
+            for msg in errors:
+                findings.append((rel, lineno, target, "ERROR", msg))
+            for msg in unverifiable:
+                findings.append((rel, lineno, target, "UNVERIFIED", msg))
+
+    print(f"解析 {n_units} 个代码单元，核对 {n_calls} 个 {prefix}.* 调用"
+          f"（{n_nosig} 个拿不到签名：内建 / C 扩展 / 裸包装）\n")
+    for kind, label in (("ERROR", "❌ 实参与签名不符"), ("UNVERIFIED", "⚠️  进了 **kwargs，静态无法确认")):
+        rows = sorted(f for f in findings if f[3] == kind)
+        print(f"{'─' * 60}\n{label}: {len(rows)}")
+        for rel, lineno, target, _kind, msg in rows:
+            print(f"   {rel}:{lineno}  {target}()  {msg}")
+    print("─" * 60)
+    n_err = sum(1 for f in findings if f[3] == "ERROR")
+    if n_err:
+        print("\n修复方式: 按真实签名改调用；或该行是'故意写错'的负结果 → 加 NEGATIVE_RESULT_WHITELIST。\n"
+              "          UNVERIFIED 行必须靠真跑确认该关键字是否生效。")
+    else:
+        print("\n✅ 全部调用的实参与签名一致。")
+    return 1 if n_err else 0
 
 
 def check_apis(skill_dir, package="omicverse"):
@@ -380,6 +543,7 @@ def main():
   python scripts/api_check.py --package pertpy      # 只检查 pertpy
   python scripts/api_check.py --diff                # 版本差异检测（installed vs compat.yaml）
   python scripts/api_check.py --diff --package pertpy
+  python scripts/api_check.py --kwargs            # 未知关键字 / 缺必填参数 / 位置参数超量
   python scripts/api_check.py --skill-dir ~/.agents/skills/cns-bio-pilot
 
 退出码: 0 = 全部通过; 1 = 有缺失 API / 版本不匹配需更新
@@ -391,7 +555,13 @@ def main():
                     help=f"要检查的包（默认: 全部 = {list(PACKAGE_MAP)}）")
     ap.add_argument("--diff", action="store_true",
                     help="版本差异检测模式：对比 installed vs compat.yaml，报告精确变化")
+    ap.add_argument("--kwargs", action="store_true",
+                    help="关键字参数级自检：AST 解析文档里的 python 代码块，逐个调用核对实参与真实签名")
     a = ap.parse_args()
+    if a.diff and a.kwargs:
+        ap.print_usage()
+        print("--diff 与 --kwargs 是两种独立模式，请分开跑")
+        return 1
 
     if not os.path.isdir(a.skill_dir):
         print(f"❌ skill 目录不存在: {a.skill_dir}")
@@ -403,6 +573,15 @@ def main():
         for pkg in targets:
             rc = diff_mode(a.skill_dir, pkg)
             if rc != 0:
+                final_rc = 1
+        return final_rc
+
+    if a.kwargs:
+        targets = [a.package] if a.package else ["omicverse"]
+        final_rc = 0
+        for pkg in targets:
+            print()
+            if check_kwargs(a.skill_dir, pkg) != 0:
                 final_rc = 1
         return final_rc
 

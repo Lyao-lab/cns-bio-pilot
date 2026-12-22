@@ -1,7 +1,7 @@
 # Deep Review Protocol — 深审查协议（语义验收 / 数字门）
 
 > 来源：fetal_heart fig1-3 两轮深审查实战（2026-10-01 v2 + 2026-10-08 全链重算）。
-> **定位**：视觉门（bigfig_deck_playbook E5）管"看得见的对"；本协议管"**语义的对**"——
+> **定位**：视觉门（`bigfig_deck_playbook.md` §4 像素门）管"看得见的对"；本协议管"**语义的对**"——
 > caption 数字是否真、结论是否被数据支撑、文献是否撑得住、口径是否声明。
 > **什么时候跑**：deck/PPT 定稿前、投稿前、大改后、以及任何"我怀疑这些数字"的时刻。
 
@@ -54,7 +54,7 @@ fig_tables：每个 panel 的依据表有唯一归档副本+manifest 行；散�
 
 | 门 | 管什么 | 工具 |
 |---|---|---|
-| 像素门（E5） | 渲染层：截断/重叠/出界 | edge_sweep + 对渲染 PNG 的视觉验收（B13） |
+| 像素门 | 渲染层：截断/重叠/出界 | edge_sweep + 对渲染 PNG 的视觉验收 |
 | 机检门 | 结构层：页数/图数/字号/md5 | `skills/presentation/scientific-slides/scripts/qa_deck.py` + `validate_presentation.py` + `scripts/edge_sweep.py` |
 | **数字门（本协议）** | **语义层：数字真、结论撑、文献立** | 溯源表 + python-pptx grep + R1-R6 配方 |
 三层全过才可外发。主智能体验收子任务交付时，数字门 = 对表抽检关键数字（不能只看汇报）。

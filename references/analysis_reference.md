@@ -3,15 +3,14 @@
 > 本文件是 cns-bio-pilot 所有分析流程的**索引**——执行者（主智能体自身或任意子智能体）写分析代码时引用对应子模块即可获得标准分析代码。
 > 内容已分层：知识层（决策/为什么，无代码）在 `references/analysis/`，代码模板层（可执行，唯一拷贝源）在 `references/analysis/templates/`。
 > 依赖版本以 compat.yaml 为准。API 经 api_check.py 验证存在。
-> 绘图代码见 `plotting_reference.md`。
+> 绘图：选图看 `references/figure_guide.md` §0，每个 `plot_*` 的参数与示例看 `references/tool_registry.md`。
 
 ## 知识层（决策/为什么，无代码）
 
 | 文件 | 内容 |
 |---|---|
-| [analysis/decision_guide.md](analysis/decision_guide.md) | **⭐ 生物学问题→方法决策表：34 个问题→方法映射 + 反模式黑名单** |
+| [analysis/decision_guide.md](analysis/decision_guide.md) **生物学问题→方法决策表（34 个问题）+ 分析主干五链路由（§0）+ 反模式黑名单** |
 | [analysis/analysis_flow.md](analysis/analysis_flow.md) | **⭐ 自主分析决策树：每步结果解读→下一步追什么→交叉验证→逻辑闭环** |
-| [analysis/paper_paradigms.md](analysis/paper_paradigms.md) | **⭐ 分析主干：链 A-E / 主角细胞选择 / 空间验证模式 / CCC 完整链 / 收敛点规律** |
 
 ## 模板层（可执行代码，唯一拷贝源）
 
@@ -58,5 +57,5 @@
 | Bulk WGCNA | `ov.bulk.pyWGCNA(anndata=…)` | templates/bulk.md | anndata=/networkType |
 | Bulk PPI | `ov.bulk.pyPPI(species=9606)` | templates/bulk.md | species=NCBI id |
 | 扰动响应预测（in silico） | `state tx infer/train`（arc-state CLI） | templates/sc_perturbation_state.md | 预测≠验证；非商业 license；必须 vs linear baseline |
-| 分析纪律红线 | — | `references/dispatch_cheatsheet.md` §A | Pseudobulk/counts/措辞 |
+| 分析纪律红线 | — | `references/rules.md` §1–3 | 统计单位/counts/措辞；已知坑位 `references/pitfalls.md` |
 数据 IO 完整说明见 templates/setup.md 与 templates/spatial.md。

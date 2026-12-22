@@ -4,11 +4,25 @@
 > 与 figure_guide §0.1（数据→图型）互补：那张表解决"画什么图"，本表解决"做什么分析"。
 > **使用方式**：agent 面对用户的生物学问题时，先查本表找到方法，再去对应子模块查代码模板。
 
+## 0. 分析主干：先判断走哪条路线
+
+提炼自 29 篇 IF>15 空转/单细胞文章。单时间点有 scRNA + 空转 → A/B/C；多时间点 → D；图谱或梯度数据 → E。可组合（A + D = 多时间点 scRNA 发现 + 空间验证）。
+
+| 链 | 适用 | 核心流程 |
+|---|---|---|
+| **A** scRNA 发现 → 空间验证 | scRNA 先发现候选细胞/通路 | scRNA 聚类/轨迹 → 去卷积/映射确认位置 → LR 空间共定位 → 功能验证 |
+| **B** 空间发现 → scRNA 找机制 | 空转里发现独特 niche/边界/梯度 | ST domain/niche → 回 scRNA 找细胞身份与通路 → 类型特异功能验证 |
+| **C** 多尺度 → 全局架构 | 空间多组学 | 局部微环境 → 状态对 → 全局架构 → 归因 + 反例 |
+| **D** 时空联合 | 多时间点/阶段（发育、进展） | 时空联合建模（moscot）→ 连续轨迹 → 时空动态 |
+| **E** 连续组织轴 | atlas / 梯度 | 连续组织轴投射 → 梯度量化 → 跨样本保守性 |
+
+主角细胞的选择：比例变化大 / DE 最丰富 / 轨迹分叉所在 / 空间信号最强 / 有转化价值的那个；20+ 类型里通常只有 1–2 个。空间的四种验证模式：去卷积确认存在、共定位确认邻近、梯度确认梯度、niche 确认微环境——只做投影不给 mapping score 不算验证。故事什么时候锁定：≥1 条假设 supported + 逻辑链无漏洞 + 研究者同意。
+
 ## 1. 细胞身份与注释
 
 | 生物学问题 | 分析方法 | ov API | 代码模板 | 陷阱 |
 |---|---|---|---|---|
-| 我的细胞有哪些类型？ | Marker 检测 → 自动注释 → 人工验证 | `find_markers` → `Annotation` → dotplot/violin | [sc_annotation.md](templates/sc_annotation.md) | auto-annotation 后必须 marker 人工验证 [A9] |
+| 我的细胞有哪些类型？ | Marker 检测 → 自动注释 → 人工验证 | `find_markers` → `Annotation` → dotplot/violin | [sc_annotation.md](templates/sc_annotation.md) | auto-annotation 后必须 marker 人工验证 |
 | 这个 cluster 是什么细胞？ | Marker 查注释 | `find_markers` → `pySCSA/CellTypist/Annotation` | [sc_annotation.md](templates/sc_annotation.md) | 无 marker 的 cluster 标 Unknown 不硬凑 |
 | 恶性 vs 正常细胞怎么区分？ | CNV 推断 | `ov.single.CNV(method='infercnv', genome='hg38')` | [sc_annotation.md](templates/sc_annotation.md) | 需要正常细胞（如免疫/内皮）作参照基线 |
 | 两个数据集的注释能对齐？ | 注释迁移 | `AnnotationRef` / `scanpy ingest` / `CellVote` | [sc_annotation.md](templates/sc_annotation.md) | 迁移后检查 transfer quality（mapping score）|
@@ -26,7 +40,7 @@
 
 | 生物学问题 | 分析方法 | ov API | 代码模板 | 陷阱 |
 |---|---|---|---|---|
-| 哪些细胞类型在互相通讯？ | CCC 强度排序 | `run_liana(rank_aggregate)` → `ccc_heatmap` / `ccc_network_plot` | [sc_downstream.md](templates/sc_downstream.md) | 措辞用"associated with"不用"regulates" [A8] |
+| 哪些细胞类型在互相通讯？ | CCC 强度排序 | `run_liana(rank_aggregate)` → `ccc_heatmap` / `ccc_network_plot` | [sc_downstream.md](templates/sc_downstream.md) | 措辞用"associated with"不用"regulates" |
 | 哪个通路驱动通讯？ | CCC 通路层面 | `ccc_stat_plot(plot_type='pathway')` → pathway 贡献 | [sc_downstream.md](templates/sc_downstream.md) | pathway 级别是聚合推断，不如 LR 对精确 |
 | 配受体对的方向是什么？ | LR 方向性 | `ccc_network_plot(plot_type='chord')` → sender/receiver | [sc_downstream.md](templates/sc_downstream.md) | chord ≤8 类型，>8 用 network |
 | 空间里的 CCC 和单细胞一致吗？ | 空间 CCC | `Cal_Spatial_Net` → `COMMOT` → 与 LIANA 对比 | [spatial.md](templates/spatial.md) | 空转 CCC 需共定位证据，纯数据库打分退潮 |
@@ -35,10 +49,10 @@
 
 | 生物学问题 | 分析方法 | ov API | 代码模板 | 陷阱 |
 |---|---|---|---|---|
-| 疾病 vs 正常哪些基因差异表达？ | Pseudobulk DE | `sc.get.aggregate(sample×celltype)` → `pyDEG` → volcano | [sc_annotation.md](templates/sc_annotation.md) | ⚠️ 必须 pseudobulk！per-cell DE 假阳性膨胀 [A2] |
-| 哪些细胞类型在疾病中比例变化？ | 差异丰度 | `DCT(method='sccoda/milopy')` → beeswarm/stacked | [sc_annotation.md](templates/sc_annotation.md) | 比例数据禁 chi-square/Fisher [A7]；需 ≥3 重复 |
+| 疾病 vs 正常哪些基因差异表达？ | Pseudobulk DE | `sc.get.aggregate(sample×celltype)` → `pyDEG` → volcano | [sc_annotation.md](templates/sc_annotation.md) | ⚠️ 必须 pseudobulk！per-cell DE 假阳性膨胀 |
+| 哪些细胞类型在疾病中比例变化？ | 差异丰度 | `DCT(method='sccoda/milopy')` → beeswarm/stacked | [sc_annotation.md](templates/sc_annotation.md) | 比例数据禁 chi-square/Fisher；需 ≥3 重复 |
 | 多个时间点的 DE 模式是什么？ | 多条件 DE | `DEG per condition` → `stacking_vol` / `de_scatter` | [sc_annotation.md](templates/sc_annotation.md) + plots_stats（绘图） | volcano 无法容纳 >1 对比维度 |
-| 批次效应影响我的结论吗？ | 批次校正 | `batch_correction(harmony/scVI)` → 校正前后对比 | [sc_basic.md](templates/sc_basic.md) | ⚠️ 校正后数据禁 DE（信号被抹）[A4]；DE 用 raw counts |
+| 批次效应影响我的结论吗？ | 批次校正 | `batch_correction(harmony/scVI)` → 校正前后对比 | [sc_basic.md](templates/sc_basic.md) | ⚠️ 校正后数据禁 DE（信号被抹）；DE 用 raw counts |
 | 每个细胞类型内 DE 还是组成变化？ | DE vs DA 解耦 | pseudobulk DE（基因层面）+ DCT（比例层面）分开做 | [sc_annotation.md](templates/sc_annotation.md) | 比例变化 ≠ 表达变化，两个问题两个分析 |
 | 没测过的扰动（KO/药物/细胞因子）效果如何？ | in silico 预测：Arc State（跨扰动类型 zero/few-shot，首选）或 GEARS/CPA；单基因 KO 机制向 → CellOracle/scTenifoldKnk | `state tx infer`（arc-state CLI） | [sc_perturbation_state.md](templates/sc_perturbation_state.md) | ⚠️ 预测≠验证；必须 vs linear baseline；非商业 license |
 
@@ -76,7 +90,7 @@
 
 ---
 
-> **结果 → 故事**：跑完分析后把结果组织成生物学叙事，见 `references/story_builder.md`（三层叙事、因果链、可证伪主结论）。
+> **结果 → 故事**：跑完分析后把结果组织成叙事——主结论一句话、因果链、每条结论的证伪标准与分级（`references/rules.md` §4）；主图顺序看 `references/figure_guide.md` §6。
 
 ---
 
@@ -94,13 +108,13 @@
 
 | ❌ 错误做法 | 为什么错 | 正确做法 |
 |---|---|---|
-| per-cell Wilcoxon 做 DE | 假阳性膨胀（没有 sample 级别聚合） | Pseudobulk → DESeq2/edgeR [A2] |
-| 批次校正后的 embedding 做 DE | 疾病信号被批次校正抹除 | 用 raw counts + pseudobulk [A4] |
-| 卡方检验做比例比较 | 组成数据有 compositional 约束 | Milo/scCODA/DCT [A7] |
-| UMAP 形状论证轨迹 | UMAP 距离不可解释 | PAGA / TrajInfer / gene-pseudotime [A6] |
+| per-cell Wilcoxon 做 DE | 假阳性膨胀（没有 sample 级别聚合） | Pseudobulk → DESeq2/edgeR |
+| 批次校正后的 embedding 做 DE | 疾病信号被批次校正抹除 | 用 raw counts + pseudobulk |
+| 卡方检验做比例比较 | 组成数据有 compositional 约束 | Milo/scCODA/DCT |
+| UMAP 形状论证轨迹 | UMAP 距离不可解释 | PAGA / TrajInfer / gene-pseudotime |
 | 空转 CCC 无共定位证据 | 纯数据库打分正在退潮 | 配 spatial CCC 或配受体相邻面板 |
 | domain 只有着色图没有定量 | "在哪里"没有"差多少"支撑 | domain 着色 + 组成/密度定量面板成对出现 |
-| 只有 UMAP 没有 dotplot/heatmap | UMAP 是"地图"不是注释证据 | dotplot/heatmap 做注释证据 [A9] |
+| 只有 UMAP 没有 dotplot/heatmap | UMAP 是"地图"不是注释证据 | dotplot/heatmap 做注释证据 |
 | FM 扰动预测不对比 linear baseline | 5 个 FM 曾全输 simple linear（Ahlmann-Eltze, Nat Methods 2025） | 同批数据跑 linear baseline，在留出的实测扰动上验证后才采信 |
 | 单一域识别方法直接定稿 | SACCELERATOR（Nat Methods 2026，22 法×170 样本）：参数变异可超方法变异，人工 GT 不可靠 | ≥2 方法共识 + ARI + 专家在环（2026 起的合规线） |
 | CellPhoneDB/CellChat 类非空间先验跑成像平台（Xenium/CosMx/MERFISH） | GB 2026 基准：系统风险，方法间一致性 <0.42 | 测序平台 COMMOT+LIANA 双报；成像平台用空间专属法（SpaCCI/SpatialDM） |

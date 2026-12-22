@@ -2,7 +2,7 @@
 
 > **本文件 = 可执行代码模板层**（怎么调 State，照抄并按数据改造）。方法选型与"为什么"见知识层：[`../decision_guide.md`](../decision_guide.md) §4；两条路径总览与铁律见 `skills/single-cell/perturbation/SKILL.md`。
 > State = Arc Institute 虚拟细胞模型（Adduri et al., Cell 2026）：**ST**（State Transition transformer，预测扰动后表达谱）+ **SE**（State Embedding，细胞嵌入/相似检索）。训练覆盖遗传扰动（Perturb-seq）/ 药物（Tahoe-100M）/ 细胞因子。
-> 独立 CLI（PyTorch，`uv tool install arc-state`），**不装进 conda sc env**；版本以 compat.yaml `arc-state` 为准。⚠️ CLI flags 以 `state --help` 实测为准（C1–C3）——本模板按官方 README 核对于 2026-09-02。
+> 独立 CLI（PyTorch，`uv tool install arc-state`），**不装进 conda sc env**；版本以 compat.yaml `arc-state` 为准。⚠️ CLI flags 以 `state --help` 实测为准——本模板按官方 README 核对于 2026-09-02。
 
 ## 三条红线（先读再跑）
 
@@ -96,7 +96,7 @@ state emb query --lancedb <db_dir> --input q.h5ad --output hits --k 3
 # Ahlmann-Eltze 2025：linear baseline = 每扰动「control pseudobulk 均值 ± 训练集见过的平均效应偏移」，
 # 仅需 pseudobulk 均值差，无 GPU。State 只有明确优于它才可作为主证据。
 import pandas as pd
-# pseudobulk 聚合（纪律 [A2]：sample×celltype×perturbation 聚合，不做 per-cell）
+# pseudobulk 聚合（sample×celltype×perturbation 聚合，不做 per-cell）
 pb_ctrl = ...   # DataFrame：genes × control 样本伪批量
 pb_pert = ...   # DataFrame：genes × 某扰动样本伪批量（有实测数据时）
 baseline_delta = pb_pert.mean(axis=1) - pb_ctrl.mean(axis=1)      # linear 预测的 Δ
@@ -109,7 +109,7 @@ baseline_delta = pb_pert.mean(axis=1) - pb_ctrl.mean(axis=1)      # linear 预�
 
 ## 汇报与衔接
 
-- CLI/下游代码均入任务 notebook（`scripts/nb_log.py`，A10）；checkpoint 版本+日期入 analysis_log
-- 下游 DE/富集完成后跑 `scripts/postcheck.py`（元规则①）
-- 批次结束把结果解读与决策点交给研究者（D1）
+- CLI/下游代码均入任务 notebook（`scripts/nb_log.py`）；checkpoint 版本+日期入 analysis_log
+- 下游 DE/富集完成后跑 `scripts/postcheck.py`（FAIL 先修）
+- 批次结束把结果解读与决策点交给研究者
 - 出图 → `visualization/figure-production`；写 Methods → `presentation/manuscript-writing`

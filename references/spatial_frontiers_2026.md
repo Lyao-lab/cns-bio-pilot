@@ -47,7 +47,7 @@
 5. **功效意识**：n<5 供体时明确写"探索性"；VIMA 式功效分析做参考（n 切片↑可部分补偿 n 供体↓，但供体是统计单位）
 6. 混合效应（donor/平台随机效应）回归协变量后再检验（肝图谱 LMM 范式）
 
-> 本项目（胎心 3 时点空转 n=1/时点）适用：凡空间比较一律 "descriptive, n=1/TP" + 供体级 snRNA 佐证 + 置换/块自助 CI——与既有 AGENTS/cheatsheet 口径一致，此处给出文献锚（VIMA/TESSERA）。
+> 本项目（胎心 3 时点空转 n=1/时点）适用：凡空间比较一律 "descriptive, n=1/TP" + 供体级 snRNA 佐证 + 置换/块自助 CI——与 `references/rules.md` §1 口径一致，此处给出文献锚（VIMA/TESSERA）。
 
 ## §4 3D 重建与虚拟切片（何时需要）
 
@@ -61,7 +61,7 @@
 - 不允许：用 FM 分数替代统计检验；FM 预测无 linear baseline 对照（既有铁律）
 - 引用时注明预印本状态（scGPT-spatial 至 2026-10 仍 bioRxiv）
 
-## §6 2026 顶刊文章构建套路增量（对 figure_templates §1-§3 的 H2 增量）
+## §6 2026 顶刊文章构建套路增量（对 `figure_guide.md` §6 主图骨架的增量）
 
 1. **主图顺序**：F1 队列/平台总览（样本×阶段矩阵 + 全组织缩略）→ F2 图谱/分区（UMAP+空间双视图并排）→ F3± 机制/niche（CCC≥2 工具 + 拟时序投影回空间 + 邻域统计）→ 倒数第二 疾病/动态页 → 末页 模型图。发育类开篇"时空矩阵"，肿瘤类开篇"演进设计图"。
 2. **图谱页标配**：UMAP↔空间一一对应、H&E/DAPI 并排、3-4 个 niche zoom-in、跨平台交叉验证小 panel、数据门户链接。
@@ -84,10 +84,10 @@
 | `STADiffuser` / `STITCH` | 虚拟切片 / in silico 重复 | GPU |
 | `TissueTypist` | 心脏 niche 层级分类器（7 粗 / 21 细，含 AV ring、Endocardial cushion-Valve） | Python；预训练权重 |
 
-> 装后必须：`python scripts/api_check.py --diff`（C2）+ compat.yaml 登记。
+> 装后必须：`python scripts/api_check.py --diff`+ compat.yaml 登记。
 
 ## §8 与既有 skill 内容的分工
 
 - 域/去卷积/CCC/SVG 的**可执行代码**仍以 `references/analysis/templates/spatial.md` 与 `spatial/*` 各 SKILL 为权威；本文件只加"2026 裁决层"。
-- 图型/主图顺序基线仍是 `figure_templates.md`（506 篇）；§6 是 H2 增量不是替代。
-- 多样本统计口径与 `stats_convention.md`/dispatch_cheatsheet [A6] 一致，本文件补文献锚。
+- 图型/主图顺序基线是 `figure_guide.md` §0 与 §6；§6 是增量不是替代。
+- 多样本统计口径与 `stats_convention.md` / `rules.md` §1 一致，本文件补文献锚。

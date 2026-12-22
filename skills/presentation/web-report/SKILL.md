@@ -6,6 +6,8 @@ license: GPL-3.0
 
 # Web Report
 
+> 规则、证据与机检：`references/rules.md`（skill 根目录下）；本文件只写工具流程与工具专属的坑。
+
 ## When NOT to use this skill
 - 需要演讲幻灯片（PPT）→ 用 `presentation/scientific-slides`
 - 需要论文正文（Methods / Results / figure legend）→ 用 `presentation/manuscript-writing`
@@ -87,7 +89,7 @@ grep -c "data:image" report.html
 ## Content discipline
 
 1. **嵌入的图必须是真实分析图**（figure-production 产出的 UMAP / volcano / 空间切片），不是占位符、不是示意图
-2. **findings 必须带溯源标签** `[实测]` / `[文献]` / `[推断]`（meta §8c）——读者一眼分清哪些是实测数据、哪些是文献支持、哪些是推断
+2. **findings 必须带溯源标签** `[实测]` / `[文献]` / `[推断]`（`references/rules.md` §4 结论分级）——读者一眼分清哪些是实测数据、哪些是文献支持、哪些是推断
 3. **ledger 从 `hypothesis_ledger.md` 读取真实状态**（status / confidence / basis 逐条照抄，不脑补、不改写）
 4. **methods 从 `analysis_log.yml` 读取真实参数**（工具版本 / 统计方法 / 阈值，与实测一致）
 5. **数值诚实**：报告里每个数字必须能指到对应 figure / DE 表 / ledger 条目；没有显著差异就写 "No significant effect"，不编故事
@@ -95,7 +97,7 @@ grep -c "data:image" report.html
 ## Prerequisites (where inputs come from)
 
 - **真实分析图** → `visualization/figure-production` 产出的 PNG/PDF（UMAP / volcano / heatmap / 空间切片）
-- **故事与结论** → `story_builder` 的结论/因果链（组织 findings 和 summary）
+- **故事与结论** → `references/rules.md` §4（结论分级与来源标签，组织 findings 和 summary）
 - **假设台账** → 项目的 `hypothesis_ledger.md`（ledger section 数据源）
 - **方法学** → 项目的 `analysis_log.yml`（methods section 数据源）
 - **环境**：Python ≥3.8 标准库即可；仅当用 PDF 图时需要 `pip install pymupdf`

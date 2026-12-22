@@ -14,6 +14,8 @@ metadata:
 
 # Spatial Multi-omics Analysis
 
+> 规则、证据与机检：`references/rules.md`（skill 根目录下）；本文件只写工具流程与工具专属的坑。
+
 **"Analyze my high-resolution spatial data"** → Process subcellular-resolution spatial platforms (Xenium, MERFISH, Slide-seq, Stereo-seq, Visium HD) including cell segmentation, binning strategies, and multi-modal integration.
 
 **Engines**: `squidpy` (spatial statistics) + `spatialdata` (multi-platform unified representation) + `cellpose`/`bin2cell`/`baysor` (segmentation).
@@ -72,7 +74,7 @@ sq.gr.spatial_autocorr(adata, mode='moran', genes=adata.var_names[:500])
 0. **2026 增量**：分割质量本身可用深度模型评估与自动修正（bioRxiv 2026.03.08.710395，利用亚细胞 RNA 空间分布模式）；Stereo-seq 大盘可考虑 CellBin 通用框架（2025-10 预印本，含 chip 伪影 track-line 校正）。选型综述：NAR 2026 (gkag782)。均未预装——见 `references/spatial_frontiers_2026.md` §1/§7。多切片对齐/3D 重建适用边界见同文件 §4（连续切片 ≥8-10 张才考虑）。
 
 1. **Cell count sanity**: too few cells (e.g. 500 from 6mm²) = under-segmentation; too many (e.g. 2M) = debris/over-segmentation. Compare to H&E morphology.
-2. **Visual check**: `ov.pl.plot_spatial(adata, color='n_genes_by_counts')` — segmentation should follow tissue architecture.
+2. **Visual check**: `sq.pl.spatial_scatter(adata, color='n_genes_by_counts', spatial_key='spatial')` — segmentation should follow tissue architecture. (`ov.pl.plot_spatial` 在 omicverse 2.5.0 单独调用必报 TypeError，别用。)
 3. **Border-cell handling**: cells at tissue edge may be truncated. Flag low-gene-count edge cells (`n_genes_by_counts < 50`), don't silently keep.
 
 ### When NOT to segment

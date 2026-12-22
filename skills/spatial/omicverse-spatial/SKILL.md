@@ -11,6 +11,8 @@ description: 空间转录组全流程（IO→空间邻域→QC→空间域→SVG
 
 # OmicVerse Spatial Transcriptomics Pipeline
 
+> 规则、证据与机检：`references/rules.md`（skill 根目录下）；本文件只写工具流程与工具专属的坑。
+
 > **2026-10 前沿层**：空转选型/多样本统计/3D/FM 先读 `references/spatial_frontiers_2026.md`（§0 第一律：先查 2026 基准再选工具；§1 全管线裁决；§3 VIMA/TESSERA 统计教义）。本文件仍是常规平台执行体。
 
 ## 📋 Analysis Code Templates
@@ -109,7 +111,7 @@ Decision: default STAGATE (wrapped); isoform-aware or continuous-depth domains �
 
 ## 7. Visualization (see visualization/figure-production)
 
-> 代码模板：references/plotting_reference.md（plot_spatial/plot_umap 统一入口）。
+> 绘图：`references/tool_registry.md`（plot_spatial / plot_umap 统一入口）。
 
 H&E / IF image analysis: ov V2 integrates basic registration; complex registration (StarFusion/SpacesID) still possible via `squidpy.pl.spatial_scatter` + the `adata.uns['spatial']` image stack returned by `ov.io.read_*`.
 

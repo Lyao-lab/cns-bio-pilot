@@ -163,21 +163,21 @@ cases:
     note: 完全无关请求
   - id: R31
     utterance: 结果都出来了，帮我组织这篇论文的主图顺序，第一张图放什么
-    expected: references/figure_templates.md
+    expected: references/figure_guide.md
     category: clean
-    note: 主图顺序/fig 组织 → figure_templates.md §0 路由（506 篇 CNS 泛化）
+    note: 主图顺序/fig 组织 → figure_guide.md §6（五段式骨架）
   - id: R32
     utterance: 画一张 TCR 克隆扩增图，按细胞类型分群看哪些群在克隆性扩增
     expected: visualization/figure-production
     category: clean
     not_contains: single-cell/omicverse-pipeline
-    note: plot_clone_expansion 新图型（§3.44），纯绘图诉求
+    note: plot_clone_expansion，纯绘图诉求
   - id: R33
     utterance: 空转数据画一下肝小叶 zonation 梯度曲线，横轴是中央静脉到门脉距离
     expected: visualization/figure-production
     category: near_miss
     not_contains: spatial/omicverse-spatial
-    note: zonation 绘图诉求 → plot_axis_gradient（§3.43）；找 zone 差异基因的分析诉求才走 omicverse-spatial（裁决规则①意图优先）
+    note: zonation 绘图诉求 → plot_axis_gradient；找 zone 差异基因的分析诉求才走 omicverse-spatial（裁决规则①意图优先）
   # ---- 2026-10-09 新增（覆盖本轮新增路由行 / 图型域校准 / 深审查 / 稳健性）----
   - id: R34
     utterance: 我这个空间域结论审稿人肯定问，怎么加固一下显著性？
@@ -196,7 +196,7 @@ cases:
     expected: visualization/figure-production
     category: near_miss
     not_contains: single-cell/omicverse-pipeline
-    note: 多实体单统计量绘图 → plot_stats_dotplot（域校准，§3.46）；不含 DE/分析诉求
+    note: 多实体单统计量绘图 → plot_stats_dotplot（域校准）；不含 DE/分析诉求
   - id: R37
     utterance: 连续切了好几张 Stereo-seq，帮我重建出三维的组织结构
     expected: ref:references/spatial_frontiers_2026.md

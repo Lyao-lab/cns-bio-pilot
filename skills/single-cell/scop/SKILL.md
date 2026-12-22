@@ -1,9 +1,9 @@
 ---
 name: scop
-description: 用 scop R 包做单细胞/空转全流程（基于 Seurat；scop 0.9.2 + dev main，146 个 Run* 动词）——QC/整合/注释/差异表达/差异丰度/轨迹/通讯/velocity/GRN/扰动/ATAC/空间域/去卷积。当用户要用 R、Seurat、scop、R 单细胞、RunStandardWorkflow/RunIntegration/RunPCA/RunCellQC/RunDEtest/RunMilo/RunCellChat/RunSCVELO/RunCellOracle/RunCell2location 等时触发；用户说 "standard_scop" 也触发（旧名，见迁移表）。
+description: 用 scop R 包做单细胞/空转全流程（基于 Seurat；scop 0.9.2，154 个 Run* 动词）——QC/整合/注释/差异表达/差异丰度/轨迹/通讯/velocity/GRN/扰动/ATAC/空间域/去卷积。当用户要用 R、Seurat、scop、R 单细胞、RunStandardWorkflow/RunIntegration/RunPCA/RunCellQC/RunDEtest/RunMilo/RunCellChat/RunSCVELO/RunCellOracle/RunCell2location 等时触发；用户说 "standard_scop" 也触发（旧名，见迁移表）。
 ---
 
-> 规则：router `SKILL.md` §Guards 与 `references/dispatch_cheatsheet.md` 对本 skill 同样生效（统计单位是供体、单细胞 DE 走 pseudobulk、代码落 notebook 台账）。
+> 规则：`references/rules.md` 对本 skill 同样生效（统计单位是供体、单细胞 DE 走 pseudobulk、代码落 notebook 台账）。
 
 ## When NOT to use this skill
 
@@ -13,27 +13,42 @@ description: 用 scop R 包做单细胞/空转全流程（基于 Seurat；scop 0
 
 # scop — Single-Cell Omics Analysis Pipeline (R)
 
+> 规则、证据与机检：`references/rules.md`（skill 根目录下）；本文件只写工具流程与工具专属的坑。
+
 `scop`（[mengxu98/scop](https://github.com/mengxu98/scop)，GPL-3）把社区工具包装成统一的 `Run*` 动词，对象是 **Seurat**。
 
-## 版本现状（2026-11-23 核查，详见 `compat.yaml`）
+## 版本现状（2026-12-22 核查，详见 `compat.yaml`）
 
 | | 版本 | 导出 | 说明 |
 |---|---|---|---|
-| 上游最新 | **0.9.2**（2026-10-28）+ dev main（2026-11-21） | 378 个函数 / **146 Run\*** | dev main 已支持 **Seurat 6** 空间输入（2026-11-13） |
-| 本机 scop_env | **0.8.9** | 314 / 133 Run\* | Seurat 5.5.1；与上游 API 有破坏性差异 |
+| 上游最新 = 本机 scop_env | **0.9.2**（main @ d2245272，2026-12-22） | 387 个函数 / **154 Run\*** | DESCRIPTION 版本号停在 0.9.2、main 没有 tag；已支持 **Seurat 6** 空间输入。本机 Seurat 6.0.1 / SeuratObject 5.4.0 |
 
-**本文档以上游最新 API 为准。** 本机还是 0.8.9 时：函数名不同的调用会报 `could not find function`；`scripts/scop_api_check.R` 会把新 API 标成 "needs upgrade"（WARN）而不是 FAIL。升级 scop_env 需要用户许可：
+本机环境 2026-12-22 已升到上游同一 commit（原先是 0.8.9）：`Rscript scripts/scop_api_check.R --strict` 0 FAIL；合成 6 供体对象上 `RunStandardWorkflow` / `RunIntegration(Harmony)` / `RunDEtest(edgeR)` / `RunMilo` 全部跑通。重装或升级按下面的顺序——scop 依赖 thisutils / thisplot 却不声明 Remotes，直接 `install_github('mengxu98/scop')` 会先编译失败（缺 `thisutils/log_message.h`）再加载失败（thisplot 0.4.3 太旧）：
 
 ```r
-# Seurat 6 目前只在 satijalab r-universe（CRAN 仍是 5.5.1）；scop 的 DESCRIPTION 不锁 Seurat 版本
-install.packages("Seurat", repos = c("https://satijalab.r-universe.dev", "https://cloud.r-project.org"))
-remotes::install_github("mengxu98/scop", upgrade = "never")   # 依赖 thisplot/thisutils 会一并装
+options(repos = c(CRAN = "https://mirrors.tuna.tsinghua.edu.cn/CRAN/"), Ncpus = 8)   # 放 tmux；C++ 编译约 5 分钟
+remotes::install_github("mengxu98/thisutils", ref = "bbf23737829ee4694866eaa2dd71474eda8af038", upgrade = "never")
+remotes::install_github("mengxu98/thisplot",  ref = "8d02719dc082392946950ffd82760002b50630f9", upgrade = "never")
+remotes::install_github("mengxu98/scop",      ref = "d22452721a0758b1cdf84ba77925f1b57d506ea7", upgrade = "never")
 ```
 
-## 先读：本机实测踩过的两个坑（fetal_heart，2026-08）
+本机还缺的可选依赖：`decontX`（`RunCellQC()` 默认要用，给 `qc_metrics = "doublets"` 可绕开）、DESeq2、sccoda（Python；`sccoda_env` 是半成品）、liana、copykat、infercnv、SingleR、FGSEA、decoupleR、slingshot、monocle3。⚠️ 缺包时 scop 不一定只报 `there is no package called`——它会**先尝试自动安装**（下节坑 3），验证性运行必须加只读库保护。
 
-1. **`PrepareEnv()` 会直接改当前 conda 环境里的 Python 包**（当时自动装/降级了 numpy、anndata、scipy、pandas；上游 2026-11-04 修了 pandas pin 冲突，但"它会动环境"这一点没变）。只在独立的 scop_env 里用，不要在 sc 环境里调。
+## 先读：本机实测踩过的三个坑
+
+1. **`PrepareEnv()` / `RunscCODA()` 会自己建环境、装包**（fetal_heart 2026-08 + 2026-12-22）。`PrepareEnv()` 会改当前 conda 环境里的 Python 包（当时自动装/降级了 numpy、anndata、scipy、pandas）；`RunscCODA()` 缺环境时直接 `mamba create -n sccoda_env` 再 `uv pip install --force-reinstall` 20 个锁版本包（含 tensorflow 2.16.2）。只在独立的 scop_env 里用，调用前先拿到用户许可。
 2. **`h5ad_to_srt()` 在大 h5ad（1.5 G）+ Python 3.14 reticulate 下失败。** 大对象的稳妥路径：Python 侧导出矩阵/元数据表 → R 侧构建；或只用 Seurat 当容器（如 hdWGCNA）。
+3. **缺 R 包时 scop 自己装，没有全局开关**（2026-12-22 实测，按包的 DESCRIPTION 时间戳与 pak 暂存目录核实）。387 个导出函数里 148 个走 `thisutils::check_r()` / `check_python()`，默认 `install = TRUE`、`verbose = FALSE`：缺包就 `pak::pkg_install(ask = FALSE)` 装进 `.libPaths()[1]`，装不上只发 warning，调用方之后才报 `there is no package called`。一次验证运行因此改了 scop_env：`RunCellQC()`（默认 `qc_metrics` 含 `"decontX"`）拉进 7 个 CRAN 依赖，并把 **harmony 2.0.5（CRAN）换成了 GitHub HEAD 2.1.0**；`RunPropeller()` 装了 `speckle`。所以：调可能缺包的动词前先 `requireNamespace()` 确认；探索/验证性运行先做只读库保护（下式）；装包、建环境、回退都走用户许可。
+
+```r
+# 只读库保护：把真实库的包软链到一个只读目录并放在 .libPaths() 首位，
+# check_r() 的 pak 安装（含子进程）只能写这个库 → 写不进去，真实库不动
+lib_ro <- "~/zjobs/lib_ro"; dir.create(lib_ro, showWarnings = FALSE)
+real <- "/home/longyao/miniforge3/envs/scop_env/lib/R/library"   # 不要链 _cache / translations：前者是 pak 的暂存目录
+for (p in setdiff(list.files(real), c("_cache", "translations")))
+  if (!file.exists(file.path(lib_ro, p))) file.symlink(file.path(real, p), file.path(lib_ro, p))
+Sys.chmod(lib_ro, "0555"); .libPaths(c(lib_ro, .libPaths()))
+```
 
 ## Installation
 
@@ -46,7 +61,7 @@ scop::PrepareEnv("celloracle")       # 需要某个 Python 工具时再装（见
 scop::ListEnv(); scop::env_requirements()
 ```
 
-Imports：`Seurat`、`SeuratObject`、`thisplot (>= 0.4.7)`、`thisutils (>= 0.5.3)`；`Signac`、`ComplexHeatmap`、`SingleCellExperiment` 等已降为 Suggests（用到对应功能时才需要）。
+Imports：`Seurat`、`SeuratObject`、`thisplot (>= 0.4.7)`、`thisutils (>= 0.5.4)`；`Signac`、`ComplexHeatmap`、`SingleCellExperiment` 等已降为 Suggests（用到对应功能时才需要）。
 
 ## 与 Python / AnnData 互转
 
@@ -84,6 +99,9 @@ srt <- RunCellQC(srt, split.by = "sample",       # 逐样本跑 QC 再合并
                  db_method = "scDblFinder",      # "Scrublet" | "DoubletDetection" | "scds_cxds/bcds/hybrid"
                  UMI_threshold = 3000, gene_threshold = 1000, mito_threshold = 20,  # 阈值先诊断再定
                  return_filtered = TRUE)         # FALSE = 只打标签
+# ⚠️ 默认 qc_metrics = c("doublets", "decontX")，会调 RunDecontX()：decontX 本机未装时先静默尝试 pak 安装
+#    （2026-12-22 跑了 574 秒、顺带把 harmony 换成 GitHub 版）再报 there is no package called 'decontX'。
+#    不需要去污染就显式给 qc_metrics = "doublets"；真要 decontX 先问用户再装
 ```
 
 ## 整合
@@ -116,22 +134,28 @@ de <- RunDEtest(srt, group.by = "celltype",
                 group1 = "Disease", group2 = "Control",
                 min.cells.sample = 10,         # 每个 (celltype, sample) 少于 10 个细胞则丢弃该样本
                 p.adjust.method = "BH")
-VolcanoPlot(de); DEtestPlot(de); DEtestManhattanPlot(de); DEtestRingPlot(de)
+# 返回的是带结果的 Seurat：表在 de@tools$DEtest_celltype$AllMarkers_edgeR
+#   列含 p_val / avg_log2FC / pct.1 / pct.2 / p_val_adj / test_group / sample_number1 / sample_number2
+# 绘图必须点名 group.by 与 test.use（默认值不是 DEtest 用的那组，否则报 Cannot find the DEtest result）
+VolcanoPlot(de, group.by = "celltype", test.use = "edgeR")
+DEtestPlot(de, group.by = "celltype", test.use = "edgeR")
 
 # 细胞级 wilcox 只用于探索/ marker（默认 test.use = "wilcox"）
 mk <- FindAllMarkers(srt, only.pos = TRUE)
 ```
 
-`min.cells.sample` 会静默丢样本：跑完核对每个 celltype 实际进入检验的样本数并写进图注（cheatsheet [A19]）。配对设计用 `design = ~ donor + condition` 加 `contrast`（仅 edgeR）。
+`min.cells.sample` 会静默丢样本：跑完核对结果表里的 `sample_number1/2` 并写进图注。配对设计用 `design = ~ donor + condition` 加 `contrast`（仅 edgeR）。
 
 ## 差异丰度（组成）
 
 ```r
 srt <- RunMilo(srt, group.by = "celltype", split.by = "condition", sample.by = "donor",
                comparison = list(c("Disease", "Control")), backend = "cpp")
-srt <- RunscCODA(srt, group.by = "celltype", split.by = "condition", sample.by = "donor")
-srt <- RunPropeller(srt, group.by = "celltype", split.by = "condition", sample.by = "donor")
+srt <- RunscCODA(srt, group.by = "celltype", split.by = "condition", sample.by = "donor")   # ⚠️ 无 sccoda_env 时自己 mamba create + uv 装包（坑 1）
+srt <- RunPropeller(srt, group.by = "celltype", split.by = "condition", sample.by = "donor") # 需 speckle（本机 1.10.0；缺时自动装）
 ```
+
+用 `run()` 之类的包装函数调 scop 时参数写成字符串（`batch = "donor"`，不是 `batch = donor`）：scop 对裸名做非标准求值，包一层后对象找不到。
 
 `sample.by` 必须是**生物学样本**列（dev main 起强制；伪样本只算描述性）。比例之和为 1，不要对比例表做卡方/Fisher。
 
@@ -150,7 +174,7 @@ SpatialNeighborhoodProfile(srt, ...)     # 多个原始坐标距离上的邻域�
 srt <- RunSpatialIntegration(srt, method = "PRECAST", sample.by = "sample")  # 多切片对齐
 ```
 
-空间规则（上游 0.9.x 起）：多图像对象必须显式 `image =`；距离敏感的分析默认用**原始采集坐标**；坐标契约已到 v3，旧结果要重跑。去卷积丰度 ≠ 细胞存在（cheatsheet [A15]）。
+空间规则（上游 0.9.x 起）：多图像对象必须显式 `image =`；距离敏感的分析默认用**原始采集坐标**；坐标契约已到 v3，旧结果要重跑。去卷积丰度 ≠ 细胞存在。
 
 ## 其它常用入口
 
@@ -179,13 +203,13 @@ RunCNV(srt, method = "copykat")   # "copykat" | "fastCNV" | "scevan" | "infercnv
 
 **实战提示**：fetal_heart 项目里 scop 只试过一次就回退到直接调 miloR（见上文两个坑）。包装层适合"快速搭标准流程"；对要进论文的关键步骤，直接调原包更容易控制参数和溯源。
 
-## 0.8.9 → 0.9.x 迁移表（本机升级后旧脚本要改的地方）
+## 0.8.9 → 0.9.x 迁移表（旧脚本要改的地方；本机已是 0.9.2）
 
 | 0.8.9（旧） | 0.9.x（新） |
 |---|---|
 | `standard_scop(srt, ...)` | `RunStandardWorkflow(object, ...)` |
 | `integration_scop(..., integration_method = )` | `RunIntegration(..., integration_methods = )` |
-| 所有函数的 `srt =` | `object =`（`srt =` 会警告，1.0.0 移除） |
+| 所有函数的 `srt =` | `object =`（本版 `srt =` 不报警、静默兼容；1.0.0 移除） |
 | `db_scDblFinder()` / `db_Scrublet()` / `db_scds()` / `db_DoubletDetection()` | `RunscDblFinder()` / `RunScrublet()` / `Runscds()` / `RunDoubletDetection()` |
 | `RunBenchmark()` / `BenchmarkPlot()` | `RunSpatialBenchmark()` / `SpatialBenchmarkPlot()` |
 | `ListLIANAResources()` | `ListCCCDB()`；`PrepareCCCDB()` 备库 |
@@ -198,10 +222,11 @@ RunCNV(srt, method = "copykat")   # "copykat" | "fastCNV" | "scevan" | "infercnv
 
 ## Key pitfalls
 
-- **存在 ≠ 参数对**：`scop_api_check.R` 现在同时核对文档里调用的**形参名**（被 `...` 吞掉的参数是静默错误）。
+- **存在 ≠ 参数对**：`scop_api_check.R` 同时核对文档里调用的**形参名**。只收 `...` 的函数（如 `RunDEtest`）查不了形参，靠真跑确认（2026-12-22 已验证：`sample_cols=` 这类拼错的参数会报 `sample_col must be a metadata column`，不会被吞）。
+- **矩阵方向**：`CreateSeuratObject()` 要基因 × 细胞；传反了条码会被当「基因」，`RunStandardWorkflow` 在 Seurat 的 `SelectIntegrationFeatures` 里报莫名的 `'x' must be atomic`。
 - **`RunDEtest()` 默认是细胞级 wilcox**；发表级 DE 必须给 `test.use`/`sample_col`/`condition_col`。
-- **`min.cells.sample`、QC、整合都会丢样本/细胞**：每一步后报告每样本细胞数（cheatsheet [A14]）。
-- **包装层的 Python 环境会变**：`PrepareEnv()` 动环境；`RunCellOracle`/`RunCOMMOT` 默认各自用隔离环境（`celloracle_env`、`commot_env`）。
+- **`min.cells.sample`、QC、整合都会丢样本/细胞**：每一步后报告每样本细胞数。
+- **包装层会自己装东西**：`PrepareEnv()` 动环境；`RunscCODA()` 新建 `sccoda_env`；`RunCellOracle`/`RunCOMMOT` 默认各自用隔离环境（`celloracle_env`、`commot_env`）；缺 R 包时 `RunCellQC()`/`RunPropeller()` 等静默 `pak::pkg_install`，可能把已有包换成 GitHub 版（见上文坑 1、3）。
 - **ATAC/Signac 相关功能是可选依赖**：`CheckATACData()` 先确认数据契约。
 
 ## Resources

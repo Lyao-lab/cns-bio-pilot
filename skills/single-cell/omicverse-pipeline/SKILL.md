@@ -12,6 +12,8 @@ description: 单细胞全流程（ambient 去除→QC→doublet→降维聚类�
 
 # OmicVerse Single-Cell Pipeline
 
+> 规则、证据与机检：`references/rules.md`（skill 根目录下）；本文件只写工具流程与工具专属的坑。
+
 ## 📋 Analysis Code Templates
 
 All analysis code templates live in `references/analysis/templates/` (modular, always up-to-date with ov API):
@@ -26,7 +28,7 @@ All analysis code templates live in `references/analysis/templates/` (modular, a
 
 RNA velocity lives in `single-cell/rna-velocity`; Perturb-seq in `single-cell/perturbation`.
 
-`pip install omicverse`（[2.4+] scanpy 成为可选依赖：`pip install "omicverse[scanpy]"`；本机 sc 环境是 omicverse 2.3.1 + scanpy 1.11.5，见 `compat.yaml`）。下面只写 ov 特有的调用与坑；标准 scanpy 操作不必绕道 ov。
+`pip install omicverse`（2.4+ scanpy 成为可选依赖：`pip install "omicverse[scanpy]"`；本机 sc 环境是 omicverse 2.5.0 + scanpy 1.11.5，见 `compat.yaml`）。下面只写 ov 特有的调用与坑；标准 scanpy 操作不必绕道 ov。
 
 ## 0. Init
 
@@ -35,11 +37,11 @@ import omicverse as ov
 ov.plot_set()  # unified global plotting style (font/palette/dpi)
 import scanpy as sc   # 标准操作直接用 scanpy；ov 只在它确有封装价值时用
 import numpy as np, torch
-np.random.seed(42); torch.manual_seed(42)   # provenance: fixed seed (meta §8b)
+np.random.seed(42); torch.manual_seed(42)   # provenance: fixed seed
 # ov.pp steps mostly use numpy internally → covered; scVI needs seed=42 passed at train time
 ```
 
-> **Provenance**: 在项目目录建 `analysis_log.md`（meta §8b）。 After each major step (QC/cluster/annotation/DE/integration), append the key parameters and choices (thresholds, resolution, method, seed). This file is consumed by Phase R (decision records) and manuscript-writing (Methods parameters).
+> **Provenance**: 在项目目录建 `analysis_log.md`（`references/rules.md` §3）。 After each major step (QC/cluster/annotation/DE/integration), append the key parameters and choices (thresholds, resolution, method, seed). This file is consumed by Phase R (decision records) and manuscript-writing (Methods parameters).
 
 > **Dependency:** `ov.single.*` (find_markers, annotation, etc.) requires `ipywidgets`. If you hit `ModuleNotFoundError: No module named 'ipywidgets'`, run `pip install ipywidgets` first. Without a GPU, ov auto-falls back to CPU mode (works, but scVI/scGPT finetune is slow).
 
@@ -47,7 +49,7 @@ np.random.seed(42); torch.manual_seed(42)   # provenance: fixed seed (meta §8b)
 
 > 代码模板：references/analysis/templates/sc_basic.md「数据加载」节。
 
-> Million-cell scale: `adata = ov.read('data.h5ad', backend='rust')` uses AnnDataOOM, ~170× memory savings.
+> Million-cell scale: `adata = ov.read('data.h5ad', storage='disk')` returns a disk-backed AnnDataOOM (~170× memory savings; `backend='rust'` is deprecated in 2.5.0).
 
 > **Workflow order**: §1 load → **§1.5 ambient removal** (if FFPE/nuclei/high-background) → §2 QC → §3 preprocess. Ambient removal must come BEFORE QC — contaminated counts make mt%, doublet rate, and markers all misleading.
 
@@ -104,13 +106,13 @@ Ambient ("soup") RNA = cell-free mRNA from lysed cells that contaminates every d
 
 > 参考：Heumos et al. 2023 *Nat Rev Genet* 24:550（sc-best-practices QC 章）；Luecken & Theis 2019 *Mol Syst Biol*；[10x Genomics QC considerations](https://www.10xgenomics.com/analysis-guides/common-considerations-for-quality-control-filters-for-single-cell-rna-seq-data)。
 
-## 2.5 Metadata EDA (mandatory — this is where meta §6 "batch-condition separability" gets executed)
+## 2.5 Metadata EDA (mandatory — this is where "batch-condition separability" gets executed)
 
 Before preprocessing, check the **design**, not just the cells:
 
 > 代码模板：references/analysis/templates/sc_basic.md「元数据 EDA」节。
 
-> **Why here, not later**: metadata problems (confounded design, outlier samples) are design problems (meta §6) — they must be caught before they propagate into integration, DE, and CCC. Running this check after batch correction is too late.
+> **Why here, not later**: metadata problems (confounded design, outlier samples) are design problems — they must be caught before they propagate into integration, DE, and CCC. Running this check after batch correction is too late.
 
 ## 3. Preprocess (normalize + HVG + scale)
 
@@ -126,7 +128,7 @@ Decision: shiftlog for routine plots; pearson residuals more stable against mt/c
 
 > 代码模板：references/analysis/templates/sc_basic.md「聚类」节。
 
-> `ov.pp.leiden` 的 `resolution` 必须是数值（2.3.1 传 `'auto'` 报错）；自动选分辨率用 `ov.single.auto_resolution`。**Cluster stability is part of the evidence** (meta-methodology ④). For clusters that anchor key conclusions:
+> `ov.pp.leiden` 的 `resolution` 必须是数值（传 `'auto'` 报错）；自动选分辨率用 `ov.single.auto_resolution`。**Cluster stability is part of the evidence** (meta-methodology ④). For clusters that anchor key conclusions:
 > - Bootstrap / sub-sampling stability (re-cluster on 80% subsamples × 10 runs, Jaccard similarity per cluster; >0.7 = stable)
 > - Resolution sensitivity (does the main conclusion hold at resolution ±1 step?)
 > - Optional statistical significance of clusters: `scSHC` (Python/R) tests cluster separation rigorously
@@ -165,7 +167,7 @@ Decision: Harmony for shallow batch / fast iteration; scVI for complex batch and
 
 ### 注释原则
 
-标签是假说（cheatsheet A7/A9）。参考集必须匹配组织、物种、疾病状态和分辨率，不匹配就只注到谱系；先谱系后亚型，不要一步到 30 个亚型；关键类型至少两种方法交叉，**分歧率就是不确定度**，照实报；自动注释后用 canonical marker 核对；没 marker 或两法分歧的簇标 Unknown；比例类结论要报告所用注释方法并做方法敏感性检查（POP 项目：换注释方法后主力细胞 60.6% → 66.0%）。
+标签是假说。参考集必须匹配组织、物种、疾病状态和分辨率，不匹配就只注到谱系；先谱系后亚型，不要一步到 30 个亚型；关键类型至少两种方法交叉，**分歧率就是不确定度**，照实报；自动注释后用 canonical marker 核对；没 marker 或两法分歧的簇标 Unknown；比例类结论要报告所用注释方法并做方法敏感性检查（POP 项目：换注释方法后主力细胞 60.6% → 66.0%）。
 
 ```python
 ov.pl.dotplot(adata, var_names={'T cell': ['CD3D', 'CD3E', 'CD2'], 'B cell': ['CD79A', 'MS4A1'],
@@ -176,13 +178,13 @@ ov.pl.dotplot(adata, var_names={'T cell': ['CD3D', 'CD3E', 'CD2'], 'B cell': ['C
 
 参考：Huang et al. 2021（10 法基准）、Fu et al. 2024（18 法基准）、[sc-best-practices 注释章](https://www.sc-best-practices.org/cellular_structure/annotation.html)。
 
-## 8.5 Pseudobulk DE（护栏 A2）
+## 8.5 Pseudobulk DE
 
-> [A2] 要求 pseudobulk DE（禁止 per-cell Wilcoxon 当 DE 报告）。可执行代码见模板层。
+> 统计单位是供体：pseudobulk DE（禁止 per-cell Wilcoxon 当 DE 报告）。可执行代码见模板层。
 
 > 代码模板：references/analysis/templates/sc_annotation.md「Pseudobulk DE」节。
 
-> **Postcheck（元规则①）**: DE 完成后必须跑 `python scripts/postcheck.py` —— 检查 DE 列名一致性、housekeeping 基因异常富集、logFC 量级、per-cell vs pseudobulk 误用。FAIL 必须解决才能进下游。
+> **Postcheck**: DE 完成后必须跑 `python scripts/postcheck.py` —— 检查 DE 列名一致性、housekeeping 基因异常富集、logFC 量级、per-cell vs pseudobulk 误用。FAIL 必须解决才能进下游。
 
 **关键判据**：
 - 必须有 ≥3 biological replicates per condition（否则 DESeq2 无法估计离散度）
@@ -194,7 +196,7 @@ ov.pl.dotplot(adata, var_names={'T cell': ['CD3D', 'CD3E', 'CD2'], 'B cell': ['C
 
 > 代码模板：references/analysis/templates/sc_downstream.md「细胞通讯（CCC）」与「轨迹」节。
 
-> **Postcheck（元规则①）**: CCC 完成后跑 `python scripts/postcheck.py` —— 检查单方法依赖、ligand-receptor 方向、background expression。
+> **Postcheck**: CCC 完成后跑 `python scripts/postcheck.py` —— 检查单方法依赖、ligand-receptor 方向、background expression。
 
 > **Trajectory choice:**
 > - **CellRank 2** (Nat Methods 2024) is the default for **continuous fate mapping** (velocity / pseudotime / metabolic-labeling kernels unified). Velocity-driven trajectory → `single-cell/rna-velocity` (incl. `cellrank_fate`).
@@ -241,11 +243,11 @@ Verified available in omicverse (`sc` env; version in `compat.yaml`). Pick by wh
 
 > R-side `scop::RunProportionTest` is a basic proportion test — use it only for quick looks, not publication. For CNS-grade composition claims, **always** use Milo / scCODA / propeller. (Meta-methodology principle ③ — "who is my N"; enforced in `scripts/postcheck.py` C1 check.)
 
-> **Postcheck（元规则①）**: Composition analysis 完成后跑 `python scripts/postcheck.py` —— 检查 compositional 方法误用（chi-square/Fisher）、sample-level replicate 缺失。
+> **Postcheck**: Composition analysis 完成后跑 `python scripts/postcheck.py` —— 检查 compositional 方法误用（chi-square/Fisher）、sample-level replicate 缺失。
 
 ## 10. Visualization (see visualization/figure-production)
 
-> 代码模板：references/plotting_reference.md（plot_umap/plot_dotplot/plot_violin 统一入口）。
+> 绘图：`references/tool_registry.md`（plot_umap / plot_dotplot / plot_violin 统一入口）。
 
 ## Prerequisites (where inputs come from)
 
@@ -269,14 +271,14 @@ Verified available in omicverse (`sc` env; version in `compat.yaml`). Pick by wh
 
 - `layers['counts']` MUST be saved **before** `ov.pp.qc`, otherwise DE/velocity have no raw counts. After ambient removal (§1.5), re-store it from the corrected `.X` (`adata.layers['counts'] = adata.X.copy()`) so downstream steps use cleaned counts.
 - **Ambient removal order**: §1.5 must run BEFORE §2 QC. Contaminated counts make mt%, doublet rate, and markers misleading. SoupX/FastCAR run on raw counts directly; DecontX/scCDC need a throwaway clustering first (§2-§5 once → decontaminate → re-run §3-§5 on cleaned counts).
-- **`tresh` not `mt_thresh`**: `ov.pp.qc` has NO `mt_thresh` parameter — passing it is silently swallowed by `**kwargs`. Use `tresh={'mito_perc': <frac>, ...}` (seurat mode) or `mode='mads', nmads=5` (auto).
+- **Assign the result of `ov.pp.qc`**: since omicverse 2.5.0 it RETURNS the filtered AnnData (2.3.1 subset in place). `ov.pp.qc(adata, ...)` without `adata =` removes nothing, yet the input gains `mito_perc` / `passing_*` columns and looks processed. **`tresh` not `mt_thresh`**: `ov.pp.qc` has NO `mt_thresh` parameter — passing it is silently swallowed by `**kwargs`. Use `tresh={'mito_perc': <frac>, ...}` (seurat mode) or `mode='mads', nmads=5` (auto).
 - **Default doublet method is `scdblfinder`** (not scrublet) in omicverse — requires `pyscdblfinder` (auto-falls back to `scrublet` if missing). No need to specify unless you want a different method.
 - After scVI integration, recompute every neighbors/umap/leiden on `use_rep='X_scVI'`.
-- `ov.pp.leiden(resolution=0.6)` depends on an existing neighbors graph — make sure step 4 is done. `resolution='auto'` reports "must be real number, not str" in ov 2.3.1 — use a fixed value (0.4-1.0).
+- `ov.pp.leiden(resolution=0.6)` depends on an existing neighbors graph — make sure step 4 is done. `resolution='auto'` reports "must be real number, not str" — use a fixed value (0.4-1.0) or `ov.single.auto_resolution`.
 - For multi-sample doublet detection always pass `batch_key`, otherwise cross-sample false doublets explode.
-- **[2.4+] 默认 C++ 后端**（`backend='cpp'` / `ov.settings.backend`），要复现 2.3.x 的数值显式 `backend='python'`；本机 2.3.1 没有 `ov.settings.backend`，`ov.read` 也没有 `storage=`（磁盘回端用 `backend='rust'`）。
+- **默认 C++ 后端**（`backend='cpp'` / `ov.settings.backend`，2.4+），要复现 2.3.x 的数值显式 `backend='python'`；磁盘回端 `ov.read(path, storage='disk')`，回内存 `ov.utils.to_memory(adata)`。
 
 ## Resources
 - `references/ambient_removal.md` — 6-backend ambient RNA removal (soupx/fastcar/decontx/sccdc/cellbender/scar) + diagnostics + when NOT to run
 - `references/multiomics_integration.md` — per-modality multi-omics API (MOFA+/GLUE/SIMBA/CITE-seq/Metabolism/CEFCON/TCGA bulk)
-- Repo-level: `scripts/api_check.py` (repo root, post-install API self-check), `scripts/postcheck.py` (repo root, scientific-rigor auto-check), `references/meta_methodology.md` (repo root)
+- Repo-level: `scripts/api_check.py` (repo root, post-install API self-check), `scripts/postcheck.py` (repo root, scientific-rigor auto-check), `references/rules.md` (repo root) and `references/pitfalls.md` (known traps)

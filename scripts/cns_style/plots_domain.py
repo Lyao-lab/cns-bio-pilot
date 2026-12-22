@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """领域特色图型（plots_domain）—— 源自 2024-2026 年 15 领域 506 篇 CNS 文献调研
-（D:\\workspace\\lit_survey\\，详见 references/figure_templates.md §5 图型频率表）。
+（D:\\workspace\\lit_survey\\，选型结论见 references/figure_guide.md §0）。
 
 本模块收跨领域**中高频**但此前 cns_style 缺失的图型：
   plot_sankey          状态转换/命运流 alluvial（肾 PT 转换、心血管治疗 alluvial、
@@ -13,7 +13,7 @@
                        AML 克隆演化组合拳）
 
 更低频的领域特色图（fishplot/克隆树/oncoprint/Voronoi/3D 重建/空间时钟等）
-不建代码模板，选型与外部工具指引见 plotting_reference.md §3.45（低频-降优先度）。
+不建代码模板，选型见 references/figure_guide.md §0；用法见 references/tool_registry.md。
 """
 import numpy as np
 import pandas as pd

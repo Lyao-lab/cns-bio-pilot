@@ -13,6 +13,8 @@ metadata:
 
 # Scientific Schematics Skill
 
+> 规则、证据与机检：`references/rules.md`（skill 根目录下）；本文件只写工具流程与工具专属的坑。
+
 ## When to Use
 - Creating **journal-ready** mechanism/flow/pathway figures (clean typography, consistent styling, high resolution) directly from structured JSON parameters.
 - Producing **poster-friendly** diagrams that prioritize readability at distance (larger labels, stronger contrast).
@@ -147,7 +149,7 @@ Input → Method → Finding 三栏并列，每栏标题框（带 icon）+ 条�
 - Reference docs: see §Best Practices and §5 Templates above
 - Script entry `scripts/generate_schematic.py`
 
-## Pre-Output Checklist (core rules in **top-level** `references/meta_methodology.md` + skill-specific)
+## Pre-Output Checklist (skill-specific; 通用规则见 `references/rules.md`)
 
 - [ ] router §Guards 过关（溯源 / pseudobulk / 先复用 / 机检 / checkpoint）
 - [ ] No fake/placeholder data in schematic (pure mechanism, no bars/plots)

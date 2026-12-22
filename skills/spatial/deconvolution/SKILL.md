@@ -11,6 +11,8 @@ description: Visium 等多细胞 spot 的细胞类型去卷积。基于 OmicVers
 
 # Spatial Deconvolution
 
+> 规则、证据与机检：`references/rules.md`（skill 根目录下）；本文件只写工具流程与工具专属的坑。
+
 `pip install omicverse` (V2). OmicVerse unifies 5 mainstream deconvolution methods under `ov.space.Deconvolution`.
 
 ## 0. Verified environment (2026-07)
@@ -43,7 +45,7 @@ Source-verified (omicverse; version in `compat.yaml`): `deconvolution(method=...
 import omicverse as ov
 # reference (cell_type annotated) + spatial data
 deconv = ov.space.Deconvolution(adata_sp=adata_visium, adata_sc=adata_ref)
-deconv.preprocess_sc(celltype_key_sc='cell_type')   # reference preprocessing
+deconv.preprocess_sc()                                # reference preprocessing（celltype_key_sc 是 .deconvolution() 的参数）
 deconv.preprocess_sp()                                # spatial preprocessing
 deconv.deconvolution(method='cell2location',
                      celltype_key_sc='cell_type',

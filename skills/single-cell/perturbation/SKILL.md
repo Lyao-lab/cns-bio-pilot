@@ -11,6 +11,8 @@ description: 扰动分析全流程——两条路径：(A) 实测 Perturb-seq �
 
 # Perturbation Analysis (Measured + Predicted)
 
+> 规则、证据与机检：`references/rules.md`（skill 根目录下）；本文件只写工具流程与工具专属的坑。
+
 **两条路径**（按数据可用性选）：
 - **Path A: Measured**（有 Perturb-seq 实测数据）→ Mixscape → pseudobulk DE → pathway
 - **Path B: Predicted**（只有 WT scRNA-seq，预测未见扰动效果）→ ML-based 或 GRN-based
@@ -53,7 +55,7 @@ dc.mt.ulm(adata, net=net, tmin=5, raw=False)                      # 结果写回
 # ORA / GSEA：dc.mt.ora / dc.mt.gsea，通路资源 dc.op.resource('MSigDB') / dc.op.hallmark；输入与返回值先看 ?dc.mt.xxx
 ```
 
-**R 路径**：scop 没有包装 Mixscape；本机 Seurat 5.5.1 里 `Seurat::Mixscape` 也未导出（报 not exported）。用前先 `getAnywhere("Mixscape")` 确认入口，或直接用上面 pertpy 的 `Mixscape.perturbation_signature`。
+**R 路径**：scop 没有包装 Mixscape；本机 Seurat 6.0.1 里入口是 `Seurat::RunMixscape()`（`Mixscape` 本身未导出；另有 `MixscapeHeatmap` / `MixscapeLDA`）。或直接用上面 pertpy 的 `Mixscape.perturbation_signature`。
 
 ---
 

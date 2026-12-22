@@ -7,8 +7,8 @@
 #   2) 形参名：文档里 Fn(arg = ...) 写法的 arg 是否真是该函数的形参
 #      —— 包装函数大多带 `...`，写错的参数名不报错、被静默吞掉（v24 之前 skill 里的
 #         standard_scop(batch=, nFeature_min=, npca=) 就是这样错了很久）
-#   3) 版本门：compat.yaml 的 scop.since_09（上游有、本机旧版没有）只报 WARN，
-#      scop.removed_upstream（上游已删）提到时提示复核
+#   3) 版本门：compat.yaml 的 scop.since_09（0.9 起才导出的函数）本机缺时只报 WARN，
+#      scop.removed_upstream（0.9 已删、本机也没有）提到时提示复核
 #
 # 用法：
 #   Rscript scripts/scop_api_check.R [--strict] [--skill-dir /path/to/cns-bio-pilot]
@@ -31,7 +31,7 @@ NOT_SCOP <- c(
   # Seurat-native
   "RunPCA", "RunUMAP", "FindNeighbors", "FindMarkers", "FindAllMarkers", "FoldChange",
   "CreateSeuratObject", "Read10X", "RunHarmony", "NormalizeData", "FindVariableFeatures",
-  "ScaleData", "SCTransform", "FindClusters", "Mixscape",
+  "ScaleData", "SCTransform", "FindClusters", "Mixscape", "RunMixscape", "MixscapeHeatmap", "MixscapeLDA",
   # Seurat 6 新增（scop 未包装，文档以 Seurat:: 前缀提到）
   "RunPLS", "RunDiffusionMap", "TrajDETest", "PlotAnnotatedHeatmap", "PrepareSampleObject", "GenerateSampleObject",
   "SketchDataByGroup", "QuickCorTest", "FindmmNN", "FindsmNN", "NormalizeChiSquared", "ReadAtera", "LoadAtera",
@@ -170,8 +170,6 @@ for (fn in extracted[status == "ok"]) {
 # ============================================================
 verdict <- function(title, v, sym) if (length(v)) { cat(sym, title, "（", length(v), "）:\n", sep = ""); for (a in v) cat("   ", a, "\n", sep = ""); cat("\n") }
 cat("✅ 存在:", sum(status == "ok"), "个\n")
-if (any(status == "removed_local")) cat("ℹ️  本机旧版还有、上游已删除（", sum(status == "removed_local"),
-    "）——文档只能在迁移表里提到，不能当现行 API:\n   ", paste(extracted[status == "removed_local"], collapse = ", "), "\n\n", sep = "")
 up <- extracted[status == "upgrade"]
 if (length(up)) {
   cat(if (strict) "❌" else "⚠️ ", "本机 scop ", scop_version, " 没有、上游新版才有（", length(up),
@@ -179,7 +177,8 @@ if (length(up)) {
   cat(paste(up, collapse = ", "), "\n\n")
 }
 rl <- extracted[status == "removed_local"]
-if (length(rl)) cat("ℹ️  本机旧版还有、上游已删除（", length(rl), "）——文档只能在迁移表里提到，不能当现行 API:\n   ", paste(rl, collapse = ", "), "\n\n", sep = "")
+if (length(rl)) cat("ℹ️  上游已删除、本机也没有（", length(rl),
+    "）——文档只能在迁移表里提到，不能当现行 API:\n   ", paste(rl, collapse = ", "), "\n\n", sep = "")
 verdict("形参名错误（函数存在但参数名不对）", unique(arg_fail), "❌")
 verdict("形参名可疑（被 ... 吞掉；逐个对照 ?scop::Fn）", unique(arg_warn), "⚠️")
 miss <- extracted[status == "missing"]

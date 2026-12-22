@@ -5,6 +5,8 @@ description: 论文写作（Methods / Results / Figure Legends 三种模式）�
 
 # Manuscript Writing (Methods / Results / Figure Legends)
 
+> 规则、证据与机检：`references/rules.md`（skill 根目录下）；本文件只写工具流程与工具专属的坑。
+
 **触发词**: 写 Methods / 写 Results / 写图注 / figure legend / manuscript / 论文写作 / STAR Methods
 
 **模式**（用户指定或从上下文推断）：
@@ -53,7 +55,7 @@ description: 论文写作（Methods / Results / Figure Legends 三种模式）�
 **规则**：
 - 匹配报告指南：CONSORT（RCT）/ STROBE（观察）/ PRISMA（meta）/ ARRIVE（动物）/ TRIPOD（预测模型）
 - 每个工具写：`Tool Name (version X.Y.Z; reference)`
-- 参数写具体值（`mt_max=20, nFeature_min=300`），不写"standard parameters"——参数来源查 `analysis_log.md`（meta §8b provenance contract）
+- 参数写具体值（`mt_max=20, nFeature_min=300`），不写"standard parameters"——参数来源查 `analysis_log.md`（provenance，`references/rules.md` §3）
 - 统计段必含：检验方法 + 校正方法 + 阈值 + n（biological vs technical）
 - 代码可用性：GitHub repo / Zenodo DOI
 
@@ -61,7 +63,7 @@ description: 论文写作（Methods / Results / Figure Legends 三种模式）�
 
 ## section=results
 
-> **先读 `references/story_builder.md`** —— Results 段落顺序 = 故事叙事弧（story_builder §2 Step 5）。
+> Results 段落顺序 = 论文的叙事弧（主结论 → 因果链，`references/rules.md` §4）。
 
 **结构**（每个 Figure 一段）：
 

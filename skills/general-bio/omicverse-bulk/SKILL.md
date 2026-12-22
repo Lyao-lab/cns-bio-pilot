@@ -11,6 +11,8 @@ description: Bulk RNA-seq / 表达矩阵全流程（差异表达→富集→WGCN
 
 # OmicVerse Bulk Pipeline
 
+> 规则、证据与机检：`references/rules.md`（skill 根目录下）；本文件只写工具流程与工具专属的坑。
+
 ## 📋 Analysis Code Templates
 
 All bulk analysis code templates live in `references/analysis/templates/bulk.md`:
@@ -77,7 +79,7 @@ Replaces R: STRINGdb::map + get_interactions. Visualize with ov.pl network plots
 
 ## 7. Visualization (see visualization/figure-production)
 
-> 代码模板：references/plotting_reference.md（plot_volcano/plot_heatmap 统一入口）。
+> 绘图：`references/tool_registry.md`（plot_volcano / plot_heatmap 统一入口）。
 
 ## Decision quick-reference
 

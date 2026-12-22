@@ -10,27 +10,27 @@ cns-bio-pilot postcheck — 科学严谨性自动校验
 把 cns-bio-pilot 核心原则中【可机检】的部分机械化。不替代人工判断，
 只捕捉最常见的科学错误。每条检查输出 ✅ PASS / ⚠️ WARN / ❌ FAIL。
 
-检查项（对应 SKILL.md §Guards + references/dispatch_cheatsheet.md §A + references/meta_methodology.md）：
+检查项（对应 references/rules.md 的小节；下面 A1/D4/… 是本脚本自己的检查 ID，不是规则编号）：
   [ADATA] 数据层完整性
-    A1  raw counts 保留 (layers['counts'])              cheatsheet A3 / meta ②
+    A1  raw counts 保留 (layers['counts'])              rules §3 可复现
   [DE]   差异表达严谨性
-    D1  报告 Padj 而非裸 P                              统计严谨
+    D1  报告 Padj 而非裸 P                              rules §2 多重校正
     D2  阈值 Padj<0.05 & |Log2FC|>1.0                   统计严谨
-    D3  未对 batch-corrected embedding 跑 DE            meta ② 🚨
-    D4  单细胞 DE 是否 pseudobulk（启发式）             cheatsheet A2
+    D3  未对 batch-corrected embedding 跑 DE            rules §3 可复现 🚨
+    D4  单细胞 DE 是否 pseudobulk（启发式）             rules §1 统计单位
   [DECONV] 空间去卷积
-    V1  输出含质量评估列                                 meta ①
+    V1  输出含质量评估列                                 rules §1 去卷积丰度≠细胞存在
   [VELOCITY] RNA velocity
     E1  spliced/unspliced layers 存在                   前置条件
   [SLIDES] 演示文稿
-    S1  关键数值图保留 N / 统计检验标注                  cheatsheet A1
+    S1  关键数值图保留 N / 统计检验标注                  rules §2 数字是真的
   [LANG]  措辞
-    L1  无未授权因果词 (regulates/causes/induces)       cheatsheet A1/A8 🚨
-    L2  CCC 分析的因果词纪律（启发式）                   cheatsheet A8
+    L1  无未授权因果词 (regulates/causes/induces)       rules §2 / §4 🚨
+    L2  CCC 分析的因果词纪律（启发式）                   rules §4 关联≠因果
   [COMP]  组成型数据
-    C1  细胞比例分析勿用卡方/Fisher（启发式）            meta ③
-  [FACT] 虚构检测（cheatsheet A1：基于事实，不猜测不虚构）
-    F1  无虚构信号（example/demo/test 占位、编造的 accession）   cheatsheet A1/A8 🚨
+    C1  细胞比例分析勿用卡方/Fisher（启发式）            rules §1 统计单位
+  [FACT] 虚构检测（rules §2：每个数字有来源，不猜测不虚构）
+    F1  无虚构信号（example/demo/test 占位、编造的 accession）   rules §2 / §4 🚨
 
 注：D4 / L2 / C1 均为启发式 WARN，需人工判断（如 method='wilcoxon' 的画图调用
 可能触发 D4；C1 的 'composition' 子串较宽）。FAIL 仍是确定性错误。

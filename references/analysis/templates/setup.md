@@ -4,15 +4,25 @@
 
 ## 全局开头（每个分析脚本第一行）
 
+```bash
+# 线程上限必须在启动解释器之前设好（BLAS / numba 默认开满全核会超订阅空转；原因见 references/pitfalls.md）
+export OPENBLAS_NUM_THREADS=16 OMP_NUM_THREADS=16 MKL_NUM_THREADS=16 NUMEXPR_NUM_THREADS=16 NUMBA_NUM_THREADS=16 PYTHONHASHSEED=0
+```
+
 ```python
-import omicverse as ov
-import scanpy as sc
-ov.plot_set()   # 与 ov.ov_plot_set() 等价（别名）
-# A2/A3：先存 raw counts（DE/velocity 的前提），必须在 QC 前
+import os, random
+import numpy as np, scanpy as sc
+import omicverse as ov          # 标准操作直接用 scanpy；ov 只在它确有封装价值时用
+ov.plot_set()
+# 种子写死：结果可复现（pySCENIC aucell 不设种子两次连跑 74% 的 AUC 条目不同）
+seed = 42
+random.seed(seed); np.random.seed(seed)
+os.environ['PYTHONHASHSEED'] = '0'
+# 先存 raw counts（DE/velocity 的前提），必须在 QC 前
 adata.layers['counts'] = adata.X.copy()
 ```
 
-> **落 ipynb（A10）**：上面这段全局开头 = 任务 notebook（`notebooks/NN_task.ipynb`）的 Cell 1，任务开工即建。有 Jupyter 内核直接在 notebook 里分 cell 跑；CLI 执行时每步跑完立刻 `python scripts/nb_log.py <nb> -t "步骤名" -c step.py -o step.log` 落账——CLI 只是执行方式，不免除落账义务。
+> **落 ipynb**：上面这段全局开头 = 任务 notebook（`<日期>_<任务>.ipynb`）的 Cell 1，任务开工即建。有 Jupyter 内核直接在 notebook 里分 cell 跑；CLI 执行时每步跑完立刻 `python scripts/nb_log.py <nb> -t "步骤名" -c step.py -o step.log` 落账——CLI 只是执行方式，不免除落账义务。
 
 ## 数据 IO 速查
 
@@ -27,6 +37,6 @@ adata.layers['counts'] = adata.X.copy()
 | 10x MTX | `ov.io.read_10x_mtx('dir/')` | |
 | h5ad | `ov.io.read_h5ad('file.h5ad')` | |
 | FACS | `ov.io.read_fcs('file.fcs')` | |
-| 通用 / 百万级 | `ov.read('data.h5ad', backend='rust')` | rust=AnnDataOOM ~170× 省内存 |
+| 通用 / 百万级 | `ov.read('data.h5ad', storage='disk')` | 磁盘回端 AnnDataOOM ~170× 省内存（`backend='rust'` 已弃用） |
 
 > 读取函数在 `ov.io`（非 `ov.space`）；标准 Visium 用 `sc.read_visium`。

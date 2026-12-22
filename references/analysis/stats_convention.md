@@ -2,7 +2,7 @@
 
 > 本页是「名义显著 / 多重校正 / 置信区间」三层口径的唯一出处。任何 figure
 > caption、speaker notes、manuscript 里出现显著性表述时，一律引用本页；
-> 其他 reference（cheatsheet A 系、meta_methodology §1、各子 skill）只许
+> 其他 reference（`rules.md` §1–2、各子 skill）只许
 > **指到本页**，不得各自复述。数字来自唯一计算源表（一次 runner 产出，
 > 全链引用），禁止手写进文本。
 > **实现层**（CI 怎么 block bootstrap、null 怎么置换、校正族怎么建）→

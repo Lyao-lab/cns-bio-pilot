@@ -12,6 +12,8 @@ description: RNA velocity 全家桶。基于 OmicVerse V2 的 ov.single.Velo（�
 
 # OmicVerse RNA Velocity
 
+> 规则、证据与机检：`references/rules.md`（skill 根目录下）；本文件只写工具流程与工具专属的坑。
+
 `pip install omicverse` (V2). OmicVerse unifies 5 velocity engines under `ov.single.Velo`; downstream fate inference integrates CellRank 2 natively.
 
 ## 0. Must read: what a trustworthy velocity is (2023–2026 benchmark consensus)
@@ -188,8 +190,11 @@ scv.tl.rank_velocity_genes(adata, groupby='leiden', min_corr=0.3)
 ## 7. Visualization (see `visualization/figure-production`)
 
 ```python
-ov.pl.embedding(adata, basis='X_umap', color='leiden',
-                velocity=True, arrow_length=3)             # flow arrows
+fig, ax = plt.subplots()
+ov.pl.embedding(adata, basis='X_umap', color='leiden', ax=ax, show=False)      # base UMAP
+ov.pl.add_streamplot(adata, basis='X_umap', velocity_key='velocity_S', ax=ax)  # stream arrows
+# omicverse 2.5.0: ov.pl.embedding no longer accepts velocity= / arrow_length= (they reach the
+# scatter collection and raise); streamlines go through ov.pl.add_streamplot / ov.pl.plot_stream
 ov.pl.embedding(adata, basis='X_umap', color='latent_time', cmap='gnuplot')
 v.velocity_streamplot(basis='umap', velocity_key='velocity_S_umap')  # streamlines
 ```
@@ -245,7 +250,7 @@ v.velocity_streamplot(basis='umap', velocity_key='velocity_S_umap')  # streamlin
 - `ov.single.Velo` requires `ov.pp.neighbors` to exist first, otherwise the moments step errors.
 - Only `mode='dynamical'` produces `latent_time`; stochastic gives only `velocity_pseudotime`.
 - **omicverse does NOT wrap cellDancer/DeepVelo/pyro-Velocity** — do not look for these methods inside `ov.single.Velo`.
-- After falling back to native, to use `ov.pl.embedding(velocity=True)` again, confirm `obsm['velocity_umap']` is written.
+- Before `ov.pl.add_streamplot`, confirm `obsm['velocity_umap']` (or the matching `velocity_key`) is written.
 - When merging looms across samples, filter per sample first then merge — never stack directly (boundary-cell velocities are artefactual).
 - RegVelo fails without a prior GRN; build one via `prepare_regvelo` first.
 - **scvelo 0.3.4 的两个坑**：`scv.pl.*` 的 palette 传 dict 报 `'dict' object has no attribute 'dtype'`（传 list，顺序对齐 categories）；streamplot 导 PDF 遇 NaN 顶点报 `Can only output finite numbers`（`set_rasterized(True)` 或先清 NaN）。0.3.4 与 numpy 2.4 也有兼容问题。

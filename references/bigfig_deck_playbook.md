@@ -1,7 +1,7 @@
 # Big-Figure & Deck 实战 Playbook（presentation/figure-production 增补）
 
 > 沉淀自两轮完整交付（fig1/fig2 atlas 全 deck 深度迭代 + CM 转化专题大 fig）。
-> 与 dispatch_cheatsheet 的 B1–B7 互补：B 系管"单图"质量，本文件管"多面板组合体"
+> 与 `references/rules.md` §5 互补：那边管"单图"质量，本文件管"多面板组合体"
 > （大 fig / PPT）的端到端管线、缓存、渲染与验收门。B 系未覆盖的机检项，
 > 一律以 **§4 安全网** 的可执行检查替代"自觉"。
 
@@ -14,7 +14,7 @@
 ## §1 组合体流水线（deck-as-code 模板）
 
 ```
-draw_*.py  —— 每面板独立脚本 + save_panel(png+pdf) + notebook 一图一 cell（A10）
+draw_*.py  —— 每面板独立脚本 + save_panel(png+pdf) + notebook 一图一 cell
    │            └─ 脚本内带画布级文字重叠断言（draw 时间验证，别指望 finalize 兜底）
 compose_*.py（或 scripts/compose_bigfig.py） —— outline(JSON)/panel_rows + 逐面板排布几何
 build_*_deck.py —— build_deck(skill) → 后处理链（下面的顺序不可省）：
@@ -25,7 +25,7 @@ build_*_deck.py —— build_deck(skill) → 后处理链（下面的顺序不�
                               边缘面板被居中推出画布
    ④ place_panels → shadow outline（读 json 后 panel_rows 里的 tuple 已变 list，
       isinstance 要兼容两种）
-scripts/render_slides.py —— pptx→PNG 预览（保真版；E3）
+scripts/render_slides.py —— pptx→PNG 预览（保真版）
 scripts/edge_sweep.py   —— 每页底/右/顶缘 文字像素扫描；视觉模型抽检
 ```
 
@@ -53,7 +53,7 @@ scripts/edge_sweep.py   —— 每页底/右/顶缘 文字像素扫描；视觉�
 - 任何"按输出路径/文件名直接复用"的缓存（裁剪目录、合成图）都必须校验
   源文件 mtime/hash，否则旧版本会静默进交付物（cm08 差点以三轮旧版进 deck）。
 - 验收锚点 = 嵌入字节 md5 == 派生链末文件 md5，逐页比对。
-- **分析产物同理**：派生 h5ad/表也属缓存——上游参数/数据变了必须重算，禁止复用旧产物；生成记录里写源 hash + 参数（接 D5 provenance）。
+- **分析产物同理**：派生 h5ad/表也属缓存——上游参数/数据变了必须重算，禁止复用旧产物；生成记录里写源 hash + 参数。
 
 ## §4 安全网（可执行机检清单——全做）
 
@@ -100,7 +100,7 @@ scripts/edge_sweep.py   —— 每页底/右/顶缘 文字像素扫描；视觉�
 ① 做了什么（一句）② 产物清单（路径+用途）③ 验证证据（附图/表）④ 未做/存疑。
 图表随回复 inline 截图；>200 行产物落盘后传路径。
 
-## §7 语义验收门（数字门）——E5 像素门之上必须叠的一层（2026-10 实战新增）
+## §7 语义验收门（数字门）——像素门之上必须叠的一层
 
 像素门全 PASS ≠ deck 是对的：两轮实战中 47/47 像素 pass 的 deck 里仍挖出 P0 级语义错误
 （图注错标口径、不可复现历史数值、注释版本陈旧）。定稿/外发前必须再过
@@ -131,9 +131,9 @@ get_yticklabels()` 纳入。
 
 实战里同一张图/同一页常在一晚被重排五六次（页宽 12.33→10.48→8.88→8.25→5.1 in、点径 0.8→0.55→0.35）。动笔前先把下面四项定死，再逐面板画：
 
-1. **画布与插入框**：每个面板的画布宽高（英寸）= 它在页面/组合体里的最终尺寸；字号按最终 ≥8pt 反推（B10）。
+1. **画布与插入框**：每个面板的画布宽高（英寸）= 它在页面/组合体里的最终尺寸；字号按最终显示反推（幻灯片 ≥9pt）。
 2. **版式**：横版/竖版、单页还是多页、每页几个面板、面板字母顺序 = 阅读顺序。
 3. **每面板一句话结论**：写不出 take-home 的面板不画。
-4. **数字来源**：每个面板先有依据表，caption/notes 从表里读（E7）。
+4. **数字来源**：每个面板先有依据表，caption/notes 从表里读。
 
 约束冻结后只重画不满意的那一个面板；改约束等于重来一轮，要先停下来问。

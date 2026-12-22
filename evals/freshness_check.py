@@ -4,7 +4,7 @@
 扫描 references/（含 analysis/）所有带 `> as_of: ... | review_by: ...` 标记的文件：
   - review_by 已过 → ERROR（内容过期，需跑调研 runbook 更新后刷新标记）
   - review_by 30 天内到期 → WARN（排期更新）
-无标记的文件视为长青（guards/meta_methodology/stats_convention 等），不检查。
+无标记的文件视为长青（rules/pitfalls/stats_convention 等），不检查。
 运行：python evals/freshness_check.py（与 lint_skill / consistency_check 同入口习惯）
 """
 import re

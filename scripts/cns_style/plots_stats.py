@@ -448,21 +448,9 @@ def plot_de_scatter(de_dict, ax=None, figsize=None, save=None,
 def plot_milo(milo_result, ax=None, figsize=None, save=None,
               test_col='SpatialFDR', logfc_col='logFC', label_col='Population',
               sig_threshold=0.1, show=None, **kwargs):
-    """Milo beeswarm：ov.pl.compare_groups 优先，mpl 兜底。"""
-    if _check_ov():
-        try:
-            import omicverse as ov
-            milo_df = milo_result.copy()
-            ov.pl.compare_groups(data=milo_df, value=logfc_col, group=label_col,
-                                 figsize=figsize or (3.0, 2.5))
-            fig = plt.gcf()
-            ax_ov = fig.axes[0] if fig.axes else None
-            if save:
-                save_panel(fig, save, show=show, outdir=kwargs.pop("outdir", "panels"),
-                    fmt=kwargs.pop("fmt", "pdf"))
-            return fig, ax_ov
-        except Exception as e:
-            print(f"[smart_plot] ov.pl.compare_groups failed ({e}), mpl fallback")
+    """Milo beeswarm：直接 mpl。
+    （曾经"ov.pl.compare_groups 优先"——该函数只返回统计 DataFrame、不画图，也没有 figsize 参数，
+      在 omicverse 2.3.1 / 2.5.0 下都从未成功过，实际一直是 mpl 路径出图；2026-12-22 删除死路由。）"""
     if ax is None:
         fig, ax = plt.subplots(figsize=figsize or (3.2, 2.8))
     else:
@@ -1173,30 +1161,50 @@ def plot_upset(sets, top_n=30, ax=None, figsize=None,
 # ============================================================
 
 # ============================================================
-# 20.34 plot_venn — Venn 图（ov.pl.venn，无 mpl 兜底）
+# 20.34 plot_venn — Venn 图（ov.pl.venn，失败时退回 ov 自带的 venny4py 后端）
 # ============================================================
 def plot_venn(sets, ax=None, figsize=None, save=None, show=None, **kwargs):
     """Venn 图：≤4 组基因集交集。ov.pl.venn 优先。
     sets: dict {集合名: set/list}（2-4 组）
-    无 mpl 兜底；ov.pl.venn 的 out 参数默认写文件到 './'，此处传临时目录避免污染 CWD。
+    ov.pl.venn 的 out 参数默认写文件到 './'，此处传临时目录避免污染 CWD。
+    omicverse 2.5+ 画 2/3 集合要求 matplotlib-venn（未装则抛 ImportError）；此时退回
+    ov 自带的 venny4py 后端（= 2.3.1 的画法：椭圆、非面积比例），不需要新装包。
     """
     import tempfile
     if not _check_ov():
         print("[smart_plot] ov.pl.venn 需要 omicverse，跳过")
         return None, None
+    kw = dict(kwargs)
+    outdir = kw.pop("outdir", "panels")
+    fmt = kw.pop("fmt", "pdf")
     try:
         import omicverse as ov
         with tempfile.TemporaryDirectory() as tmpdir:
-            ov.pl.venn(sets=sets, out=tmpdir, **kwargs)
+            ov.pl.venn(sets=sets, out=tmpdir, **kw)
             fig = plt.gcf()
             fig.set_size_inches(*(figsize or (2.5, 2.5)))
             if save:
-                save_panel(fig, save, show=show, outdir=kwargs.pop("outdir", "panels"),
-                    fmt=kwargs.pop("fmt", "pdf"))
+                save_panel(fig, save, show=show, outdir=outdir, fmt=fmt)
             return fig, fig.axes[0] if fig.axes else None
     except Exception as e:
         print(f"[smart_plot] ov.pl.venn failed ({e})")
-        return None, None
+        try:
+            from omicverse.pl._venn_backend import venny4py
+            if ax is None:
+                fig = plt.figure(figsize=figsize or (2.5, 2.5))
+                ax = fig.add_subplot(111)
+            else:
+                fig = ax.figure
+            bk = dict(kw)
+            backend_kw = {"ce": bk.pop("palette", "bgrc"), "size": bk.pop("fontsize", 3.5), **bk}
+            with tempfile.TemporaryDirectory() as tmpdir:
+                venny4py(sets=sets, out=tmpdir, asax=ax, **backend_kw)
+            if save:
+                save_panel(fig, save, show=show, outdir=outdir, fmt=fmt)
+            return fig, ax
+        except Exception as e2:
+            print(f"[smart_plot] venny4py fallback failed ({e2})")
+            return None, None
 
 
 # ============================================================

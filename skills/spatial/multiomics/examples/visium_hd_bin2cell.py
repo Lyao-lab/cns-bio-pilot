@@ -66,7 +66,9 @@ ov.space.sync_visium_hd_seg_geometries(adata)
 # Step 6. Segmentation quality check (mandatory — see SKILL.md)
 # ---------------------------------------------------------------------------
 print(f'Cells: {adata.n_obs}, Median genes/cell: {adata.obs["n_genes_by_counts"].median()}')
-ov.pl.plot_spatial(adata, color='n_genes_by_counts', basis='spatial')
+# omicverse 2.5.0: ov.pl.plot_spatial raises TypeError on its own (missing labels=); use squidpy
+import squidpy as sq
+sq.pl.spatial_scatter(adata, color='n_genes_by_counts', spatial_key='spatial', show=False)
 
 # Flag low-gene edge cells (often artifacts)
 adata.obs['is_edge_low'] = adata.obs['n_genes_by_counts'] < 50
